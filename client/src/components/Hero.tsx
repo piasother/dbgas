@@ -60,10 +60,10 @@ export function Hero() {
           <div className="hidden lg:block">
             <img
               src={heroImage}
-              alt="DB Gas LPG bulk storage, tanker and cylinders"
-              className="w-full h-auto rounded-3xl shadow-2xl object-cover aspect-[640/460]"
-              width={640}
-              height={460}
+              alt="DB Gas LPG bulk storage tank"
+              className="w-full h-auto rounded-3xl shadow-2xl object-cover"
+              width={1417}
+              height={537}
             />
           </div>
         </div>

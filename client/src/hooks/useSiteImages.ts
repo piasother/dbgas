@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 // Pictures on the home page that admins can replace in Admin -> Gallery Manager.
 export const SITE_IMAGE_DEFAULTS: Record<string, string> = {
-  hero: "/images/hero-lpg-facility.svg",
+  hero: "/images/hero-db-gas-tank.jpg",
   about: "/images/installation-team.svg",
   commercial: "/images/commercial-kitchen-lpg.svg",
   safety: "/images/lpg-safety-equipment.svg",
