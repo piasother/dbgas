@@ -47,7 +47,7 @@ function toProductRow(data: z.infer<typeof productInput>) {
 
 // ---- site images (editable from Admin) ------------------------------------
 export const SITE_IMAGE_DEFAULTS: Record<string, string> = {
-  hero: "/images/hero-lpg-facility.svg",
+  hero: "/images/hero-db-gas-tank.jpg",
   about: "/images/installation-team.svg",
   commercial: "/images/commercial-kitchen-lpg.svg",
   safety: "/images/lpg-safety-equipment.svg",
