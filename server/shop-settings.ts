@@ -5,15 +5,16 @@ import { z } from "zod";
 import { db } from "./db";
 import { adminSettings, products } from "@shared/schema";
 import {
-  DEFAULT_FREE_FROM_KG, DEFAULT_PRICES, DEFAULT_ZONES, PRICE_TIERS, activeZones, withPhase1,
+  DEFAULT_DRIVERS, DEFAULT_FREE_FROM_KG, DEFAULT_PRICES, DEFAULT_ZONES, PRICE_TIERS, activeZones, withPhase1,
   type DeliverySettings, type DeliveryZone, type ShopPrices,
 } from "@shared/shop";
-import { isAdmin } from "./auth";
+import { isAdmin, isStaff } from "./auth";
 import { cleanPaynowKeys, newPaymentReference, startPaynowPayment } from "./orders";
 
 const PRICES_KEY = "shop_prices";
 const ZONES_KEY = "delivery_zones";
 const FREE_KEY = "delivery_free_from_kg";
+const DRIVERS_KEY = "delivery_drivers";
 const PHASE_1_KEY = "delivery_phase_1_applied";
 type Tx = Pick<typeof db, "select" | "insert" | "update">;
 
@@ -35,6 +36,7 @@ async function writeJson(tx: Tx, key: string, value: unknown, description: strin
 }
 
 export const getShopPrices = async (): Promise<ShopPrices> => (await readJson<ShopPrices>(PRICES_KEY)) ?? DEFAULT_PRICES;
+export const getDrivers = async (): Promise<string[]> => (await readJson<string[]>(DRIVERS_KEY)) ?? DEFAULT_DRIVERS;
 export async function getDeliverySettings(): Promise<DeliverySettings> {
   const free = await readJson<{ kg: number | null }>(FREE_KEY);
   return {
@@ -69,6 +71,8 @@ export async function migrateShop() {
   await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS price_tier text`);
   await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_area text`);
   await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_fee integer`);
+  await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS driver_name text`);
+  await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS dispatched_at timestamp`);
 }
 
 /** Once only: link the existing refills and swaps to the per-kg prices. */
@@ -110,7 +114,21 @@ const deliveryInput = z.object({
   freeFromKg: z.number().int("Use a whole number of kg").min(1, "Free delivery must start at 1kg or more").max(10_000).nullable(),
 });
 
+const driversInput = z.array(z.string().trim().min(2, "Enter the driver's name").max(60)).min(1, "Keep at least one driver").max(50);
+
 export function registerShopSettings(app: Express) {
+  app.get("/api/admin/drivers", isStaff, async (_req, res) => {
+    res.set("Cache-Control", "no-cache").json(await getDrivers());
+  });
+
+  app.put("/api/admin/drivers", isAdmin, async (req: any, res) => {
+    const parsed = driversInput.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0]?.message || "Please check the drivers" });
+    if (new Set(parsed.data.map((d) => d.toLowerCase())).size !== parsed.data.length) return res.status(400).json({ error: "That driver is already on the list" });
+    await writeJson(db, DRIVERS_KEY, parsed.data, "Delivery drivers", req.user.claims.sub);
+    res.json(parsed.data);
+  });
+
   // Customers only get the suburbs we deliver to now.
   app.get("/api/delivery-settings", async (_req, res) => {
     const s = await getDeliverySettings();
