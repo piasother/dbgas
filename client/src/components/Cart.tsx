@@ -171,7 +171,7 @@ export function Cart({ isOpen, onClose }: CartProps) {
                   className="btn-primary w-full py-3 rounded-lg font-semibold mb-3 inline-flex items-center justify-center"
                 >
                   <i className="fas fa-credit-card mr-2"></i>
-                  Pay Online with PayNow
+                  Pay Online with Paynow
                 </a>
                 <button 
                   onClick={handleCheckout}
