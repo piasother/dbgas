@@ -10,8 +10,9 @@ import { Paynow } from "paynow";
 import { and, eq, ne, inArray } from "drizzle-orm";
 import { db } from "./db";
 import { orders, products, type Order, type Product } from "@shared/schema";
-import { COLLECT_ADDRESS, deliveryQuote, isCollection, type DeliveryInput } from "@shared/shop";
+import { COLLECT_ADDRESS, deliveryQuote, isCollection, isTankRefill, type DeliveryInput } from "@shared/shop";
 import { storage } from "./storage";
+import { getTankGas } from "./tank-gas";
 import { getDeliverySettings } from "./shop-settings";
 import { notifyBusiness } from "./mailer";
 
@@ -54,16 +55,23 @@ export async function buildOrderItems(raw: unknown): Promise<{ items: StoredOrde
   const rows = await db.select().from(products).where(inArray(products.id, Array.from(wanted.keys())));
   const byId = new Map(rows.map((p) => [p.id, p]));
 
+  const gas = await getTankGas();
+  let tankKg = 0;
   const items: StoredOrderItem[] = [];
   let totalCents = 0;
   for (const [id, quantity] of Array.from(wanted.entries())) {
     const p = byId.get(id);
     if (!p) throw new OrderInputError("A product in your cart is no longer available");
-    if (!p.inStock || p.stockQuantity < quantity) {
+    const fromTank = gas.on && isTankRefill(p);
+    if (fromTank) tankKg += p.weightKg! * quantity;
+    if (!p.inStock || (!fromTank && p.stockQuantity < quantity)) {
       throw new OrderInputError(`Sorry, ${p.name} doesn't have enough stock for that quantity`);
     }
     items.push({ product: { id: p.id, name: p.name, price: p.price, image: p.image, category: p.category, priceTier: p.priceTier, weightKg: p.weightKg }, quantity });
     totalCents += p.price * quantity;
+  }
+  if (tankKg > 0 && tankKg > gas.available) {
+    throw new OrderInputError("Sorry, we don't have enough gas for that order online right now. Please order less, or WhatsApp us on +263 78 909 8155.");
   }
   return { items, totalCents };
 }
@@ -149,7 +157,10 @@ export async function markOrderPaid(orderId: number): Promise<boolean> {
   } catch {
     items = [];
   }
+  const gas = await getTankGas();
   for (const item of items) {
+    // Refills come off the tank balance, not a product count.
+    if (gas.on && isTankRefill(item.product)) continue;
     try {
       await storage.adjustStock(
         item.product.id,

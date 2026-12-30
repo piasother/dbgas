@@ -1,4 +1,5 @@
 import { DeliveryBoard } from "@/components/admin/DeliveryBoard";
+import { TankGasPanel } from "@/components/admin/TankGasPanel";
 import { PricesAndDelivery } from "@/components/admin/PricesAndDelivery";
 import { ProductsManager } from "@/components/admin/ProductsManager";
 import { OrdersManager } from "@/components/admin/OrdersManager";
@@ -645,7 +646,9 @@ export function Admin() {
                       <i className="fas fa-boxes mr-2"></i>Adjust stock levels
                     </a>
                   </div>
-                  
+
+                  <TankGasPanel isAdmin={isAdmin} />
+
                   <div className="grid md:grid-cols-3 gap-6 mb-8">
                     <div className="bg-green-50 p-6 rounded-lg">
                       <h3 className="text-lg font-semibold text-green-800 mb-2">In Stock</h3>
