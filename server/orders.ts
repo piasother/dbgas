@@ -152,6 +152,7 @@ export async function markOrderPaid(orderId: number): Promise<boolean> {
     ["Customer", claimed.customerName],
     ["Phone", claimed.customerPhone || claimed.phoneNumber],
     ["Email", claimed.email],
+    ["Delivery address", claimed.deliveryAddress],
     ["Items", describeItems(items)],
   ], claimed.email || undefined);
   return true;

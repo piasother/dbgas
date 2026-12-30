@@ -2,13 +2,14 @@ import { BookInstallation } from './BookInstallation';
 import { useQuery } from '@tanstack/react-query';
 import type { Product } from '@shared/schema';
 import { ProductCard } from './ProductCard';
+import { availableFirst } from '@/lib/pricing';
 
 export function Accessories() {
   const { data: products, isLoading } = useQuery<Product[]>({
     queryKey: ['/api/products'],
   });
 
-  const accessoryProducts = products?.filter(p => p.category === 'accessories') || [];
+  const accessoryProducts = availableFirst(products?.filter(p => p.category === 'accessories') || []);
   
   const safetyTips = [
     "Always check for leaks",

@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useCart } from '@/hooks/useCart';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
+import { FulfilmentPicker, fulfilmentAddress, type Fulfilment } from './FulfilmentPicker';
 import { useShopStatus, whatsappOrderUrl } from '@/hooks/useShopStatus';
 
 interface CartProps {
@@ -14,11 +15,11 @@ export function Cart({ isOpen, onClose }: CartProps) {
   const { items, updateQuantity, removeItem, clearCart, getTotalPrice } = useCart();
   const { toast } = useToast();
   const [showCheckout, setShowCheckout] = useState(false);
-  const { ordersOpen } = useShopStatus();
+  const { ordersOpen, paynowReady } = useShopStatus();
+  const [fulfilment, setFulfilment] = useState<Fulfilment>({ method: 'collect', address: '' });
   const [customerData, setCustomerData] = useState({
     customerName: '',
     customerPhone: '',
-    deliveryAddress: '',
     paymentMethod: ''
   });
 
@@ -29,17 +30,19 @@ export function Cart({ isOpen, onClose }: CartProps) {
     onSuccess: () => {
       toast({
         title: "Order Placed Successfully!",
-        description: "We'll contact you shortly to confirm delivery details.",
+        description: "We'll contact you shortly to confirm your order.",
       });
       clearCart();
       setShowCheckout(false);
       onClose();
-      setCustomerData({ customerName: '', customerPhone: '', deliveryAddress: '', paymentMethod: '' });
+      setCustomerData({ customerName: '', customerPhone: '', paymentMethod: '' });
     },
-    onError: () => {
+    onError: (error: Error) => {
+      let reason = "";
+      try { reason = JSON.parse(error.message.replace(/^\d+:\s*/, "")).error || ""; } catch { /* not JSON */ }
       toast({
         title: "Failed to Place Order",
-        description: "Please try again or contact us via WhatsApp.",
+        description: reason || "Please try again or contact us via WhatsApp.",
         variant: "destructive",
       });
     }
@@ -67,7 +70,7 @@ export function Cart({ isOpen, onClose }: CartProps) {
 
   const handlePlaceOrder = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customerData.customerName || !customerData.customerPhone || !customerData.deliveryAddress || !customerData.paymentMethod) {
+    if (!customerData.customerName || !customerData.customerPhone || !fulfilmentAddress(fulfilment) || !customerData.paymentMethod) {
       toast({
         title: "Please fill in all fields",
         description: "All fields are required to place your order.",
@@ -78,6 +81,7 @@ export function Cart({ isOpen, onClose }: CartProps) {
 
     const orderData = {
       ...customerData,
+      deliveryAddress: fulfilmentAddress(fulfilment),
       items: JSON.stringify(items),
       totalAmount: getTotalPrice()
     };
@@ -166,13 +170,13 @@ export function Cart({ isOpen, onClose }: CartProps) {
                   <strong className="text-lg">Total: ${(getTotalPrice() / 100).toFixed(2)}</strong>
                 </div>
                 {ordersOpen ? (<>
-                <a
+                {paynowReady && <a
                   href="/checkout"
                   className="btn-primary w-full py-3 rounded-lg font-semibold mb-3 inline-flex items-center justify-center"
                 >
                   <i className="fas fa-credit-card mr-2"></i>
                   Pay Online with Paynow
-                </a>
+                </a>}
                 <button 
                   onClick={handleCheckout}
                   className="w-full py-3 rounded-lg font-semibold mb-3 border-2 border-primary text-primary hover:bg-blue-50"
@@ -252,15 +256,7 @@ export function Cart({ isOpen, onClose }: CartProps) {
                 />
               </div>
               
-              <textarea 
-                name="deliveryAddress"
-                value={customerData.deliveryAddress}
-                onChange={handleInputChange}
-                className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" 
-                rows={3} 
-                placeholder="Delivery Address" 
-                required
-              ></textarea>
+              <FulfilmentPicker value={fulfilment} onChange={setFulfilment} />
               
               <select 
                 name="paymentMethod"

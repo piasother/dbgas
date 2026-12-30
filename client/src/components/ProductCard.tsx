@@ -3,6 +3,7 @@ import { useCart } from '@/hooks/useCart';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
+import { isAvailable } from '@/lib/pricing';
 import { useShopStatus, whatsappOrderUrl, ORDER_PHONE_TEL } from '@/hooks/useShopStatus';
 
 interface ProductCardProps {
@@ -15,6 +16,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const { toast } = useToast();
   const [isAdding, setIsAdding] = useState(false);
   const { ordersOpen } = useShopStatus();
+  const available = isAvailable(product);
 
   const handleAddToCart = async () => {
     // Check if user is authenticated
@@ -83,7 +85,7 @@ export function ProductCard({ product }: ProductCardProps) {
         
         {/* Dynamic Stock Indicator */}
         <div className="mb-4">
-          {product.stockQuantity > 0 ? (
+          {available ? (
             <div className="flex items-center space-x-2">
               {product.stockQuantity <= product.lowStockThreshold ? (
                 <>
@@ -136,13 +138,13 @@ export function ProductCard({ product }: ProductCardProps) {
           <span className="price-tag whitespace-nowrap">${(product.price / 100).toFixed(2)}</span>
           <button 
             onClick={handleAddToCart}
-            disabled={isAdding || product.stockQuantity === 0}
+            disabled={isAdding || !available}
             className={`btn-primary w-full px-4 py-2.5 rounded-lg font-semibold inline-flex items-center justify-center whitespace-nowrap ${
               isAdding ? 'opacity-75 cursor-not-loading' : ''
-            } ${product.stockQuantity === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
+            } ${!available ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             <i className={`fas ${isAdding ? 'fa-spinner fa-spin' : isAuthenticated ? 'fa-cart-plus' : 'fa-sign-in-alt'} mr-2`}></i>
-            {isAdding ? 'Adding...' : product.stockQuantity === 0 ? 'Out of Stock' : isAuthenticated ? 'Add to Cart' : 'Login to Order'}
+            {isAdding ? 'Adding...' : !available ? 'Out of Stock' : isAuthenticated ? 'Add to Cart' : 'Login to Order'}
           </button>
         </div>
         )}

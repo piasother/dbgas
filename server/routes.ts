@@ -124,14 +124,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Online ordering switch: set ORDERS_OPEN=true in cPanel to take orders online.
-  // Anything else (or unset) keeps ordering paused.
-  const ordersOpen = () => String(process.env.ORDERS_OPEN || "").trim().toLowerCase() === "true";
+  // Online ordering is open by default. Set ORDERS_OPEN=false in cPanel to pause it.
+  const ordersOpen = () => String(process.env.ORDERS_OPEN || "").trim().toLowerCase() !== "false";
+  const paynowReady = () => Boolean(process.env.PAYNOW_INTEGRATION_ID && process.env.PAYNOW_INTEGRATION_KEY);
   const ORDERS_PAUSED_MESSAGE =
     "Online ordering is paused. Please call or WhatsApp +263 78 909 8155 for today's price and delivery.";
   app.get("/api/shop-status", (_req, res) => {
     res.set("Cache-Control", "no-store");
-    res.json({ ordersOpen: ordersOpen() });
+    res.json({ ordersOpen: ordersOpen(), paynowReady: paynowReady() });
   });
 
   // Create order (cash / EcoCash on delivery). Prices are computed on the server.
@@ -342,6 +342,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!payerEmail) return res.status(400).json({ success: false, error: "Email is required" });
       if (!phoneNumber) return res.status(400).json({ success: false, error: "Phone number is required" });
 
+      const deliveryAddress = String(req.body?.deliveryAddress || "").trim().slice(0, 500);
+      if (!deliveryAddress) return res.status(400).json({ success: false, error: "Choose collection or enter a delivery address" });
+
       const { items, totalCents } = await buildOrderItems(req.body?.items);
       const reference = newPaymentReference();
 
@@ -358,7 +361,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         customerPhone: String(phoneNumber).slice(0, 40),
         phoneNumber: String(phoneNumber).slice(0, 40),
         email: payerEmail,
-        deliveryAddress: "TBD",
+        deliveryAddress,
         paynowReference: reference,
       } as any);
 
