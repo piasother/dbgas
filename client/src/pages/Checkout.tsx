@@ -189,7 +189,7 @@ export function Checkout() {
                 {fulfilment.method === "deliver" && !quote.error && (
                   <div className="flex justify-between items-center py-2">
                     <span>Delivery{fulfilment.area ? ` to ${fulfilment.area}` : ""}</span>
-                    <span className="font-medium">{quote.fee === null ? "To be confirmed" : quote.fee === 0 ? "Included" : `$${(quote.fee / 100).toFixed(2)}`}</span>
+                    <span className="font-medium">{quote.fee === null ? "To be confirmed" : quote.fee === 0 ? "Free" : `$${(quote.fee / 100).toFixed(2)}`}</span>
                   </div>
                 )}
                 <div className="pt-4 border-t">
@@ -225,15 +225,11 @@ export function Checkout() {
                       }`}
                       onClick={() => setPaymentMethod("paynow")}
                     >
-                      <div className="flex items-center gap-3">
-                        <img src="/images/paynow-badge.png" alt="" className="h-12 w-12 shrink-0" />
-                        <div>
-                          <h4 className="font-medium">Paynow</h4>
-                          <p className="text-sm text-gray-600">
-                            Pay using EcoCash, OneMoney, or Visa/Mastercard
-                          </p>
-                        </div>
-                      </div>
+                      <h4 className="font-medium">Paynow</h4>
+                      <p className="text-sm text-gray-600">
+                        Pay using EcoCash, OneMoney, or Visa/Mastercard
+                      </p>
+                      <img src="/images/paynow-payment-methods.png" alt="Paynow: Visa, Mastercard, EcoCash, ZimSwitch and Telecash accepted" width={800} height={187} className="mt-3 w-full max-w-[400px] h-auto" />
                     </div>
                   </div>
                 </div>

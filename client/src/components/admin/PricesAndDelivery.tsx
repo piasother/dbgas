@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Product } from "@shared/schema";
-import { PRICE_TIERS, TIER_LABELS, priceFor, type DeliveryZone, type PriceTier, type ShopPrices } from "@shared/shop";
+import { PRICE_TIERS, TIER_LABELS, priceFor, type DeliverySettings, type PriceTier, type ShopPrices } from "@shared/shop";
 import { useToast } from "@/hooks/use-toast";
 import { adminFetch, money } from "./api";
 
@@ -71,16 +71,19 @@ function Prices({ products }: { products: Product[] }) {
   );
 }
 
-type ZoneDraft = { name: string; fee: string; areas: string };
+type ZoneDraft = { name: string; fee: string; areas: string; active: boolean };
 
 function Zones() {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const { data } = useQuery<DeliveryZone[]>({ queryKey: ["/api/delivery-zones"] });
+  const { data } = useQuery<DeliverySettings>({ queryKey: ["/api/admin/delivery-settings"] });
+  const [freeFrom, setFreeFrom] = useState("");
   const [zones, setZones] = useState<ZoneDraft[] | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (data) setZones(data.map((z) => ({ name: z.name, fee: z.fee === null ? "" : (z.fee / 100).toFixed(2), areas: z.areas.join(", ") })));
+    if (!data) return;
+    setFreeFrom(data.freeFromKg === null ? "" : String(data.freeFromKg));
+    setZones(data.zones.map((z) => ({ active: z.active !== false, name: z.name, fee: z.fee === null ? "" : (z.fee / 100).toFixed(2), areas: z.areas.join(", ") })));
   }, [data]);
   if (!zones) return <p>Loading delivery areas…</p>;
   const set = (i: number, patch: Partial<ZoneDraft>) => setZones(zones.map((z, n) => (n === i ? { ...z, ...patch } : z)));
@@ -89,12 +92,16 @@ function Zones() {
     e.preventDefault();
     setBusy(true);
     try {
-      await adminFetch("PUT", "/api/admin/delivery-zones", zones.map((z) => ({
+      await adminFetch("PUT", "/api/admin/delivery-settings", {
+        freeFromKg: freeFrom.trim() === "" ? null : Number(freeFrom),
+        zones: zones.map((z) => ({
+        active: z.active,
         name: z.name,
         fee: z.fee.trim() === "" ? null : Math.round(Number(z.fee) * 100),
         areas: z.areas.split(/[,\n]/).map((a) => a.trim()).filter(Boolean),
-      })));
-      await qc.invalidateQueries({ queryKey: ["/api/delivery-zones"] });
+        })),
+      });
+      await Promise.all(["/api/delivery-settings", "/api/admin/delivery-settings"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
       toast({ title: "Delivery areas saved" });
     } catch (err: any) {
       toast({ title: "Could not save delivery areas", description: err.message, variant: "destructive" });
@@ -108,10 +115,17 @@ function Zones() {
       <h2 className="text-2xl font-bold mb-1">Delivery areas and fees</h2>
       <p className="text-sm text-gray-600 mb-4">
         The fee is added at checkout. Leave it empty and the customer is told you will confirm it. Enter 0 for free delivery. Separate suburbs with commas.
+        Untick a zone to stop delivering there. Its suburbs stay saved, but customers can't see or choose them.
       </p>
+      <label className="block border rounded-lg p-4 mb-4">
+        <span className="block font-semibold">Free delivery from</span>
+        <span className="block text-xs text-gray-600 mb-2">Counts the gas in refills and swaps. Leave empty to always charge the zone fee.</span>
+        <span className="flex items-center gap-2"><input className={`${input} w-28`} type="number" min="1" step="1" value={freeFrom} placeholder="Off" onChange={(e) => setFreeFrom(e.target.value)} /> kg or more in one order</span>
+      </label>
       <div className="space-y-4 mb-4">
         {zones.map((z, i) => (
-          <div key={i} className="border rounded-lg p-4 space-y-3">
+          <div key={i} className={`border rounded-lg p-4 space-y-3 ${z.active ? "border-green-600" : "bg-gray-50"}`}>
+            <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={z.active} onChange={(e) => set(i, { active: e.target.checked })} />{z.active ? "Delivering here" : "Not delivering here for now"}</label>
             <div className="flex flex-wrap gap-4 items-end">
               <label className="block"><span className="block text-sm font-medium">Zone name</span><input className={`${input} w-64`} required value={z.name} onChange={(e) => set(i, { name: e.target.value })} /></label>
               <label className="block"><span className="block text-sm font-medium">Delivery fee ($)</span><input className={`${input} w-32`} type="number" min="0" step="0.01" value={z.fee} placeholder="Not set" onChange={(e) => set(i, { fee: e.target.value })} /></label>
@@ -122,7 +136,7 @@ function Zones() {
         ))}
       </div>
       <div className="flex gap-3">
-        <button type="button" className="px-4 py-2 border border-gray-300 rounded-md" onClick={() => setZones([...zones, { name: "", fee: "", areas: "" }])}>Add zone</button>
+        <button type="button" className="px-4 py-2 border border-gray-300 rounded-md" onClick={() => setZones([...zones, { name: "", fee: "", areas: "", active: true }])}>Add zone</button>
         <button type="submit" disabled={busy} className="px-4 py-2 bg-primary text-white rounded-md disabled:opacity-60">{busy ? "Saving…" : "Save delivery areas"}</button>
       </div>
     </form>

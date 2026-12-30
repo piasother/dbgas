@@ -50,7 +50,7 @@ export function Shop() {
   const lpg = products?.filter((p) => p.category === 'lpg') || [];
   const groups = [
     { title: 'Refill your cylinder', text: 'You need your own cylinder. The price is for the gas only.', items: lpg.filter(isRefill) },
-    { title: 'Swap an empty for a full one', text: 'Hand in your empty and get a full cylinder. Delivery in Bulawayo is included.', items: lpg.filter((p) => isSwap(p) && !isRefill(p)) },
+    { title: 'Swap an empty for a full one', text: 'Hand in your empty and get a full cylinder. Delivery is included in the suburbs we deliver to.', items: lpg.filter((p) => isSwap(p) && !isRefill(p)) },
     { title: 'Buy a cylinder', text: 'New cylinders to keep.', items: lpg.filter((p) => !isRefill(p) && !isSwap(p)) },
   ]
     .filter((g) => g.items.length)

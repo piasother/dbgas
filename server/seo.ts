@@ -95,7 +95,7 @@ const PAGES: SeoPage[] = [
     title: "Gas Delivery Areas in Bulawayo | DB Gas",
     description: "See which Bulawayo suburbs DB Gas delivers LPG gas to, and the delivery fee for your area. Call or WhatsApp +263 78 909 8155.",
     h1: "Gas Delivery Areas in Bulawayo",
-    intro: "DB Gas delivers LPG across Bulawayo. Find your suburb, or collect from Stand 15002, Donnington West.",
+    intro: "DB Gas delivers LPG to selected Bulawayo suburbs. Find yours, or collect from Stand 15002, Donnington West.",
     index: true,
     priority: "0.8",
   },

@@ -269,8 +269,8 @@ export function Layout({ children }: LayoutProps) {
                 <li><a href={`mailto:${EMAIL}`} className="footer-link"><i className="fas fa-envelope mr-2"></i>{EMAIL}</a></li>
               </ul>
               <p className="text-xs text-gray-500 mt-6 mb-2">Online payment partner</p>
-              <span className="bg-white rounded-md px-3 py-2 inline-flex">
-                <img src="/images/paynow-logo.png" alt="Paynow" width={440} height={90} className="h-5 w-auto" />
+              <span className="bg-white rounded-md p-2 block max-w-[300px]">
+                <img src="/images/paynow-payment-methods.png" alt="Paynow: Visa, Mastercard, EcoCash, ZimSwitch and Telecash accepted" width={800} height={187} className="w-full h-auto" />
               </span>
             </div>
           </div>

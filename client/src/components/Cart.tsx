@@ -237,7 +237,7 @@ export function Cart({ isOpen, onClose }: CartProps) {
               {fulfilment.method === 'deliver' && !quote.error && (
                 <div className="flex justify-between text-sm mb-2">
                   <span>Delivery</span>
-                  <span>{quote.fee === null ? 'To be confirmed' : quote.fee === 0 ? 'Included' : `$${(quote.fee / 100).toFixed(2)}`}</span>
+                  <span>{quote.fee === null ? 'To be confirmed' : quote.fee === 0 ? 'Free' : `$${(quote.fee / 100).toFixed(2)}`}</span>
                 </div>
               )}
               <hr className="my-3" />

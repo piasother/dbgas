@@ -275,6 +275,6 @@ export async function registerAdminRoutes(app: Express) {
       "DB Gas website: test email",
       "This is a test email from dbgas.co.zw. If you can read this, website emails are working.",
     );
-    res.status(result.ok ? 200 : 502).json(result.ok ? { ok: true, to } : { ok: false, to, error: result.error });
+    res.status(result.ok ? 200 : 422).json(result.ok ? { ok: true, to } : { ok: false, to, error: result.error });
   });
 }
