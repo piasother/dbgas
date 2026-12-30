@@ -12,20 +12,23 @@ import { useMutation } from "@tanstack/react-query";
 import { Loader2, CreditCard, Smartphone, DollarSign } from "lucide-react";
 import { useLocation } from "wouter";
 import { useShopStatus, whatsappOrderUrl } from "@/hooks/useShopStatus";
+import { FulfilmentPicker, fulfilmentAddress, type Fulfilment } from "@/components/FulfilmentPicker";
 
 export function Checkout() {
-  const { user, isAuthenticated } = useAuth();
-  const { items, getTotalPrice, clearCart } = useCart();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { items, getTotalPrice } = useCart();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [paymentMethod, setPaymentMethod] = useState("paynow");
-  const { ordersOpen } = useShopStatus();
+  const { ordersOpen, paynowReady, isLoading: statusLoading } = useShopStatus();
+  const [fulfilment, setFulfilment] = useState<Fulfilment>({ method: 'collect', address: '' });
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
 
-  const total = getTotalPrice();
+  const total = getTotalPrice() / 100; // prices are stored in cents
 
   useEffect(() => {
+    if (authLoading) return; // wait until we know whether the customer is signed in
     if (!isAuthenticated) {
       toast({
         title: "Authentication Required",
@@ -49,7 +52,7 @@ export function Checkout() {
     if (user && typeof user === 'object' && 'email' in user && user.email) {
       setEmail(user.email as string);
     }
-  }, [isAuthenticated, items.length, user, toast, setLocation]);
+  }, [authLoading, isAuthenticated, items.length, user, toast, setLocation]);
 
   const createPaymentMutation = useMutation({
     mutationFn: async (paymentData: any) => {
@@ -96,6 +99,16 @@ export function Checkout() {
       return;
     }
 
+    const deliveryAddress = fulfilmentAddress(fulfilment);
+    if (!deliveryAddress) {
+      toast({
+        title: "Delivery Address Required",
+        description: "Please enter your delivery address, or choose Collect.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const paymentData = {
       items: items.map(item => ({
         productId: item.product.id,
@@ -107,6 +120,7 @@ export function Checkout() {
       paymentMethod: paymentMethod,
       phoneNumber: phoneNumber,
       email: email,
+      deliveryAddress,
       customerName: user && typeof user === 'object' && 'firstName' in user && 'lastName' in user && (user as any).firstName && (user as any).lastName 
         ? `${(user as any).firstName} ${(user as any).lastName}` 
         : (user && typeof user === 'object' && 'email' in user && (user as any).email) || "Customer",
@@ -115,7 +129,7 @@ export function Checkout() {
     createPaymentMutation.mutate(paymentData);
   };
 
-  if (!isAuthenticated || items.length === 0) {
+  if (authLoading || statusLoading || !isAuthenticated || items.length === 0) {
     return null;
   }
 
@@ -166,11 +180,11 @@ export function Checkout() {
                     <div>
                       <h4 className="font-medium">{item.product.name}</h4>
                       <p className="text-sm text-gray-600">
-                        ${item.product.price} × {item.quantity}
+                        ${(item.product.price / 100).toFixed(2)} × {item.quantity}
                       </p>
                     </div>
                     <p className="font-medium">
-                      ${(item.product.price * item.quantity).toFixed(2)}
+                      ${((item.product.price * item.quantity) / 100).toFixed(2)}
                     </p>
                   </div>
                 ))}
@@ -220,6 +234,8 @@ export function Checkout() {
                   </div>
                 </div>
 
+                <FulfilmentPicker value={fulfilment} onChange={setFulfilment} />
+
                 {/* Customer Details */}
                 <div className="space-y-4">
                   <div>
@@ -253,7 +269,7 @@ export function Checkout() {
                 {/* Payment Button */}
                 <Button
                   onClick={handlePayment}
-                  disabled={createPaymentMutation.isPending}
+                  disabled={createPaymentMutation.isPending || !paynowReady}
                   className="w-full"
                   size="lg"
                 >
@@ -269,6 +285,10 @@ export function Checkout() {
                     </>
                   )}
                 </Button>
+
+                {!paynowReady && (
+                  <p className="text-sm text-red-700 text-center">Online payment is not available right now. Please go back to your cart and choose Pay on Delivery / Collection.</p>
+                )}
 
                 <div className="text-center">
                   <p className="text-sm text-gray-600">

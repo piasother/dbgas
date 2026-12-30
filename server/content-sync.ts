@@ -1,9 +1,9 @@
 // One-off catalogue corrections for databases created by an older version of the
 // site. Each update only touches rows that still hold the OLD default value, so
 // anything you have since changed in Admin is left alone. Safe to run on every start.
-import { and, desc, eq, isNotNull, like } from "drizzle-orm";
+import { and, desc, eq, ilike, isNotNull, like } from "drizzle-orm";
 import { db } from "./db";
-import { galleryImages, products } from "@shared/schema";
+import { adminSettings, galleryImages, products } from "@shared/schema";
 
 const PRICE_FIXES = [
   { name: "9kg Cylinder Refill", oldPrice: 1100, newPrice: 1755 }, // 9kg x $1.95
@@ -23,7 +23,43 @@ const CYLINDER_PHOTOS = [
   { name: "Empty 48kg Dual Valve Cylinder", oldImage: "/images/lpg-48kg-empty-cylinder.svg", image: "/images/db-gas-48kg-dual.jpg" },
 ];
 
+// Adds the 48kg single valve swap once, at the current 48kg refill price and with
+// no stock, so nothing can be sold until the real count is set in Admin. The
+// marker means it is not added again if it is later deleted or renamed.
+async function addSingleValveSwapOnce() {
+  const key = "catalogue_added_48kg_sv_swap";
+  const [done] = await db.select().from(adminSettings).where(eq(adminSettings.settingKey, key));
+  if (done) return;
+  const [refill] = await db.select().from(products).where(ilike(products.name, "48kg Cylinder Refill"));
+  if (!refill) return; // no price to copy yet; try again on the next start
+  await db.transaction(async (tx) => {
+    const claimed = await tx
+      .insert(adminSettings)
+      .values({ settingKey: key, settingValue: "true", settingType: "boolean", description: "48kg single valve swap added to the shop" })
+      .onConflictDoNothing()
+      .returning();
+    if (!claimed.length) return;
+    await tx.insert(products).values({
+      name: "48kg Single Valve Cylinder Swap",
+      description: "For corporate and commercial customers. Hand in your empty DB Gas 48kg single valve cylinder and get a full one.",
+      price: refill.price,
+      category: "lpg",
+      image: "/images/db-gas-48kg.jpg",
+      badge: "Corporate",
+      inStock: false,
+      stockQuantity: 0,
+      lowStockThreshold: 5,
+      reorderLevel: 2,
+    });
+  });
+}
+
 export async function syncCatalogueDefaults() {
+  try {
+    await addSingleValveSwapOnce();
+  } catch (err) {
+    console.error("Could not add the 48kg swap product:", err);
+  }
   try {
     for (const f of PRICE_FIXES) {
       await db

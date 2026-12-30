@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Product } from '@shared/schema';
 import { ProductCard } from './ProductCard';
-import { RETAIL_PRICE_PER_KG, WHOLESALE_PRICE_PER_KG, formatUsd } from '@/lib/pricing';
+import { availableFirst, formatUsd, pricesPerKg } from '@/lib/pricing';
 import { useShopStatus, whatsappOrderUrl, ORDER_PHONE_TEL } from '@/hooks/useShopStatus';
 
 export function Shop() {
@@ -46,7 +46,8 @@ export function Shop() {
     );
   }
 
-  const lpgProducts = products?.filter(p => p.category === 'lpg') || [];
+  const lpgProducts = availableFirst(products?.filter(p => p.category === 'lpg') || []);
+  const { retail, wholesale } = pricesPerKg(products);
 
   return (
     <section id="shop" className="py-20">
@@ -69,14 +70,14 @@ export function Shop() {
               <p className="text-sm font-semibold uppercase tracking-wide text-orange-700">Retail LPG</p>
               <p className="text-gray-600 text-sm mt-1">Cylinder refills for homes and small businesses</p>
             </div>
-            <p className="text-2xl font-bold text-orange-600 whitespace-nowrap">{ordersOpen ? <>{formatUsd(RETAIL_PRICE_PER_KG)}<span className="text-base font-semibold text-gray-500">/kg</span></> : <span className="text-base">Call for today's price</span>}</p>
+            <p className="text-2xl font-bold text-orange-600 whitespace-nowrap">{ordersOpen && retail ? <>{formatUsd(retail)}<span className="text-base font-semibold text-gray-500">/kg</span></> : <span className="text-base">Call for today's price</span>}</p>
           </div>
           <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-semibold uppercase tracking-wide text-blue-800">Wholesale LPG</p>
               <p className="text-gray-600 text-sm mt-1">Bulk supply for commercial customers. <a href="#contact" className="underline">Contact us</a></p>
             </div>
-            <p className="text-2xl font-bold text-blue-900 whitespace-nowrap">{ordersOpen ? <>{formatUsd(WHOLESALE_PRICE_PER_KG)}<span className="text-base font-semibold text-gray-500">/kg</span></> : <span className="text-base">Call for today's price</span>}</p>
+            <p className="text-2xl font-bold text-blue-900 whitespace-nowrap">{ordersOpen && wholesale ? <>{formatUsd(wholesale)}<span className="text-base font-semibold text-gray-500">/kg</span></> : <span className="text-base">Call for today's price</span>}</p>
           </div>
         </div>
 
