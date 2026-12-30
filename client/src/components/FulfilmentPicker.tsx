@@ -1,12 +1,12 @@
 import type { DeliveryInput, DeliveryQuote } from '@shared/shop';
 import { COLLECT_NOTE } from '@/hooks/useShopStatus';
-import { useDeliveryZones } from '@/hooks/useDelivery';
+import { useDeliverySettings } from '@/hooks/useDelivery';
 import { SuburbPicker } from './SuburbPicker';
 
 export const EMPTY_FULFILMENT: DeliveryInput = { method: 'collect', area: '', street: '' };
 
 export function FulfilmentPicker({ value, onChange, quote }: { value: DeliveryInput; onChange: (f: DeliveryInput) => void; quote: DeliveryQuote }) {
-  const zones = useDeliveryZones();
+  const settings = useDeliverySettings();
   const showError = quote.error && (value.area || quote.error.startsWith('The 48kg'));
   return (
     <fieldset className="space-y-3">
@@ -26,7 +26,7 @@ export function FulfilmentPicker({ value, onChange, quote }: { value: DeliveryIn
       </div>
       {value.method === 'deliver' && (
         <>
-          <SuburbPicker zones={zones} value={value.area} onChange={(area) => onChange({ ...value, area })} />
+          <SuburbPicker settings={settings} value={value.area} onChange={(area) => onChange({ ...value, area })} />
           <label className="block">
             <span className="block text-sm font-medium mb-1">House number and street</span>
             <input

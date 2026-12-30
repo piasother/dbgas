@@ -12,11 +12,11 @@ import { db } from "./db";
 import { orders, products, type Order, type Product } from "@shared/schema";
 import { COLLECT_ADDRESS, deliveryQuote, isCollection, type DeliveryInput } from "@shared/shop";
 import { storage } from "./storage";
-import { getDeliveryZones } from "./shop-settings";
+import { getDeliverySettings } from "./shop-settings";
 import { notifyBusiness } from "./mailer";
 
 export type StoredOrderItem = {
-  product: Pick<Product, "id" | "name" | "price" | "image" | "category" | "priceTier">;
+  product: Pick<Product, "id" | "name" | "price" | "image" | "category" | "priceTier" | "weightKg">;
   quantity: number;
 };
 
@@ -62,7 +62,7 @@ export async function buildOrderItems(raw: unknown): Promise<{ items: StoredOrde
     if (!p.inStock || p.stockQuantity < quantity) {
       throw new OrderInputError(`Sorry, ${p.name} doesn't have enough stock for that quantity`);
     }
-    items.push({ product: { id: p.id, name: p.name, price: p.price, image: p.image, category: p.category, priceTier: p.priceTier }, quantity });
+    items.push({ product: { id: p.id, name: p.name, price: p.price, image: p.image, category: p.category, priceTier: p.priceTier, weightKg: p.weightKg }, quantity });
     totalCents += p.price * quantity;
   }
   return { items, totalCents };
@@ -188,6 +188,7 @@ export async function markOrderPaid(orderId: number): Promise<boolean> {
 
 export function describeFee(o: Pick<Order, "deliveryAddress" | "deliveryFee">) {
   if (isCollection(o.deliveryAddress)) return "None (collection)";
+  if (o.deliveryFee === 0) return "Free";
   return o.deliveryFee === null ? "TO BE CONFIRMED with the customer" : `$${(o.deliveryFee / 100).toFixed(2)} (in the total)`;
 }
 
@@ -199,7 +200,11 @@ export async function resolveDelivery(raw: any, items: StoredOrderItem[]) {
     street: String(raw?.street || "").trim().slice(0, 300),
   };
   if (raw?.method !== "deliver" && raw?.method !== "collect") throw new OrderInputError("Choose collection or delivery");
-  const quote = deliveryQuote(await getDeliveryZones(), input, items.map((i) => i.product.priceTier));
+  const quote = deliveryQuote(
+    await getDeliverySettings(),
+    input,
+    items.map((i) => ({ priceTier: i.product.priceTier, weightKg: i.product.weightKg, quantity: i.quantity })),
+  );
   if (quote.error) throw new OrderInputError(quote.error);
   if (input.method === "collect") return { deliveryAddress: COLLECT_ADDRESS, deliveryArea: null, deliveryFee: 0 };
   if (!input.street) throw new OrderInputError("Please enter your house number and street");

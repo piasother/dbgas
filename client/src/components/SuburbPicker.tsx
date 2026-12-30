@@ -1,19 +1,19 @@
 import { useId, useState } from 'react';
-import type { DeliveryZone } from '@shared/shop';
+import type { DeliverySettings, DeliveryZone } from '@shared/shop';
 import { formatUsd } from '@/lib/pricing';
 import { whatsappOrderUrl } from '@/hooks/useShopStatus';
 
-export const feeLabel = (z: DeliveryZone) =>
-  z.fee === null ? 'Fee confirmed on order' : z.fee === 0 ? 'Free delivery' : `${formatUsd(z.fee)} delivery`;
+export const feeLabel = (z: DeliveryZone, freeFromKg: number | null) =>
+  z.fee === null ? 'Fee confirmed on order' : z.fee === 0 ? 'Free delivery' : `${formatUsd(z.fee)} delivery${freeFromKg ? `, free from ${freeFromKg}kg` : ''}`;
 
 /** Type a few letters and pick a suburb. Only suburbs on the list can be chosen. */
-export function SuburbPicker({ zones, value, onChange }: { zones: DeliveryZone[]; value: string; onChange: (area: string) => void }) {
+export function SuburbPicker({ settings, value, onChange }: { settings: DeliverySettings; value: string; onChange: (area: string) => void }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const q = query.trim().toLowerCase();
-  const groups = zones
+  const groups = settings.zones
     .map((z) => ({ zone: z, areas: z.areas.filter((a) => a.toLowerCase().includes(q)) }))
     .filter((g) => g.areas.length);
   const flat = groups.flatMap((g) => g.areas);
@@ -54,7 +54,7 @@ export function SuburbPicker({ zones, value, onChange }: { zones: DeliveryZone[]
           {groups.map(({ zone, areas }) => (
             <div key={zone.name} role="group" aria-label={zone.name}>
               <div className="px-3 py-2 text-xs font-semibold text-gray-600 bg-slate-50 flex justify-between gap-3">
-                <span>{zone.name}</span><span>{feeLabel(zone)}</span>
+                <span>{zone.name}</span><span>{feeLabel(zone, settings.freeFromKg)}</span>
               </div>
               {areas.map((a) => {
                 const i = flat.indexOf(a);
@@ -76,9 +76,9 @@ export function SuburbPicker({ zones, value, onChange }: { zones: DeliveryZone[]
           ))}
           {!flat.length && (
             <p className="p-3 text-sm text-gray-600">
-              We don't have that suburb listed.{' '}
+              We don't deliver there yet. You can collect from Donnington, or{' '}
               <a className="underline font-medium" href={whatsappOrderUrl(`delivery to ${query.trim()}`)} target="_blank" rel="noopener noreferrer" onMouseDown={(e) => e.preventDefault()}>
-                Ask us on WhatsApp
+                ask us on WhatsApp
               </a>
             </p>
           )}

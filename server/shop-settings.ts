@@ -4,12 +4,17 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db";
 import { adminSettings, products } from "@shared/schema";
-import { DEFAULT_PRICES, DEFAULT_ZONES, PRICE_TIERS, type DeliveryZone, type ShopPrices } from "@shared/shop";
+import {
+  DEFAULT_FREE_FROM_KG, DEFAULT_PRICES, DEFAULT_ZONES, PRICE_TIERS, activeZones, withPhase1,
+  type DeliverySettings, type DeliveryZone, type ShopPrices,
+} from "@shared/shop";
 import { isAdmin } from "./auth";
 import { cleanPaynowKeys, newPaymentReference, startPaynowPayment } from "./orders";
 
 const PRICES_KEY = "shop_prices";
 const ZONES_KEY = "delivery_zones";
+const FREE_KEY = "delivery_free_from_kg";
+const PHASE_1_KEY = "delivery_phase_1_applied";
 type Tx = Pick<typeof db, "select" | "insert" | "update">;
 
 async function readJson<T>(key: string): Promise<T | null> {
@@ -30,7 +35,23 @@ async function writeJson(tx: Tx, key: string, value: unknown, description: strin
 }
 
 export const getShopPrices = async (): Promise<ShopPrices> => (await readJson<ShopPrices>(PRICES_KEY)) ?? DEFAULT_PRICES;
-export const getDeliveryZones = async (): Promise<DeliveryZone[]> => (await readJson<DeliveryZone[]>(ZONES_KEY)) ?? DEFAULT_ZONES;
+export async function getDeliverySettings(): Promise<DeliverySettings> {
+  const free = await readJson<{ kg: number | null }>(FREE_KEY);
+  return {
+    zones: (await readJson<DeliveryZone[]>(ZONES_KEY)) ?? DEFAULT_ZONES,
+    freeFromKg: free ? free.kg : DEFAULT_FREE_FROM_KG,
+  };
+}
+
+/** Once only: deliver to the phase 1 suburbs and pause the rest. Later changes in Admin are kept. */
+export async function applyPhase1Once() {
+  if (await readJson(PHASE_1_KEY)) return;
+  const saved = await readJson<DeliveryZone[]>(ZONES_KEY);
+  await db.transaction(async (tx) => {
+    if (saved) await writeJson(tx as unknown as Tx, ZONES_KEY, withPhase1(saved), "Delivery zones and fees");
+    await writeJson(tx as unknown as Tx, PHASE_1_KEY, true, "Phase 1 delivery areas have been set");
+  });
+}
 
 /** Set the price of every per-kg product from its weight and the current rates. */
 export async function applyPrices(tx: Tx, prices: ShopPrices) {
@@ -78,15 +99,26 @@ const zonesInput = z
     z.object({
       name: z.string().trim().min(2, "Each delivery zone needs a name").max(60),
       fee: z.number().int().min(0).max(100_000).nullable(),
+      active: z.boolean().default(true),
       areas: z.array(z.string().trim().min(2).max(60)).min(1, "Each delivery zone needs at least one suburb").max(300),
     }),
   )
   .min(1)
   .max(20);
+const deliveryInput = z.object({
+  zones: zonesInput,
+  freeFromKg: z.number().int("Use a whole number of kg").min(1, "Free delivery must start at 1kg or more").max(10_000).nullable(),
+});
 
 export function registerShopSettings(app: Express) {
-  app.get("/api/delivery-zones", async (_req, res) => {
-    res.set("Cache-Control", "no-cache").json(await getDeliveryZones());
+  // Customers only get the suburbs we deliver to now.
+  app.get("/api/delivery-settings", async (_req, res) => {
+    const s = await getDeliverySettings();
+    res.set("Cache-Control", "no-cache").json({ ...s, zones: activeZones(s.zones) });
+  });
+
+  app.get("/api/admin/delivery-settings", isAdmin, async (_req, res) => {
+    res.set("Cache-Control", "no-cache").json(await getDeliverySettings());
   });
 
   app.put("/api/admin/prices", isAdmin, async (req: any, res) => {
@@ -100,15 +132,18 @@ export function registerShopSettings(app: Express) {
     res.json(prices);
   });
 
-  app.put("/api/admin/delivery-zones", isAdmin, async (req: any, res) => {
-    const parsed = zonesInput.safeParse(req.body);
+  app.put("/api/admin/delivery-settings", isAdmin, async (req: any, res) => {
+    const parsed = deliveryInput.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0]?.message || "Please check the delivery areas" });
     const seen = new Set<string>();
-    for (const a of parsed.data.flatMap((zone) => zone.areas)) {
+    for (const a of parsed.data.zones.flatMap((zone) => zone.areas)) {
       if (seen.has(a.toLowerCase())) return res.status(400).json({ error: `${a} is listed twice` });
       seen.add(a.toLowerCase());
     }
-    await writeJson(db, ZONES_KEY, parsed.data, "Delivery zones and fees", req.user.claims.sub);
+    await db.transaction(async (tx) => {
+      await writeJson(tx as unknown as Tx, ZONES_KEY, parsed.data.zones, "Delivery zones and fees", req.user.claims.sub);
+      await writeJson(tx as unknown as Tx, FREE_KEY, { kg: parsed.data.freeFromKg }, "Free delivery from this many kg", req.user.claims.sub);
+    });
     res.json(parsed.data);
   });
 
@@ -125,6 +160,6 @@ export function registerShopSettings(app: Express) {
     const reason = /invalid hash/i.test(r.error)
       ? "The key does not belong to this Integration ID. Copy both again from the same Paynow integration into cPanel, then restart the app."
       : `Paynow said: ${r.error}`;
-    res.status(502).json({ error: `${reason} ${facts}` });
+    res.status(422).json({ error: `${reason} ${facts}` });
   });
 }

@@ -10,7 +10,7 @@ import { syncCatalogueDefaults } from "./content-sync";
 import { registerAdminRoutes } from "./admin-routes";
 import { notifyBusiness } from "./mailer";
 import { describeFee, describeItems } from "./orders";
-import { getShopPrices, linkProductsToPricesOnce, migrateShop, registerShopSettings } from "./shop-settings";
+import { applyPhase1Once, getShopPrices, linkProductsToPricesOnce, migrateShop, registerShopSettings } from "./shop-settings";
 import {
   buildOrderItems,
   newPaymentReference,
@@ -66,6 +66,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   await migrateShop();
   await syncCatalogueDefaults();
   await linkProductsToPricesOnce();
+  await applyPhase1Once();
   registerShopSettings(app);
   await registerAdminRoutes(app);
 
@@ -384,7 +385,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!response.ok) {
         console.error(`Paynow refused order #${order.id}: ${response.error}`);
         await storage.updateOrderStatus(order.id, "cancelled");
-        return res.status(502).json({
+        return res.status(422).json({
           success: false,
           error: "Online payment isn't available right now. Your cart is saved. Please choose Pay on Delivery / Collection, or WhatsApp us on +263 78 909 8155.",
         });
