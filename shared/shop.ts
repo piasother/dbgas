@@ -42,6 +42,8 @@ export interface OrderLine {
 export const gasKg = (lines: OrderLine[]) =>
   lines.reduce((t, l) => t + (l.priceTier ? (l.weightKg || 0) * l.quantity : 0), 0);
 
+export const DEFAULT_DRIVERS = ["Spencer"];
+
 export const COLLECT_ADDRESS = "COLLECT: Head Office, Stand 15002, Donnington West";
 export const isCollection = (address?: string | null) => (address || "").toUpperCase().startsWith("COLLECT");
 

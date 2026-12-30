@@ -109,6 +109,8 @@ export const orders = pgTable("orders", {
   trackingNumber: text("tracking_number"),
   estimatedDelivery: timestamp("estimated_delivery"),
   actualDelivery: timestamp("actual_delivery"),
+  driverName: text("driver_name"), // kept as text, so old deliveries still show a driver who has left
+  dispatchedAt: timestamp("dispatched_at"), // when it went out for delivery
   deliveryNotes: text("delivery_notes"),
   paynowReference: text("paynow_reference"),
   pollUrl: text("poll_url"),

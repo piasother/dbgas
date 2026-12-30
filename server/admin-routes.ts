@@ -5,8 +5,8 @@ import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db";
 import { adminSettings, inquiries, orders, products } from "@shared/schema";
-import { PRICE_TIERS } from "@shared/shop";
-import { applyPrices, getShopPrices } from "./shop-settings";
+import { PRICE_TIERS, isCollection } from "@shared/shop";
+import { applyPrices, getDrivers, getShopPrices } from "./shop-settings";
 import { isAdmin, isStaff } from "./auth";
 import { markOrderPaid } from "./orders";
 import { getNotifyAddress, notifyBusiness, sendMailDetailed } from "./mailer";
@@ -142,11 +142,24 @@ export async function registerAdminRoutes(app: Express) {
   app.patch("/api/admin/orders/:id/manage", isStaff, async (req: any, res) => {
     const id = parseInt(req.params.id, 10);
     if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid order ID" });
-    const { status, paymentStatus, deliveryNotes } = req.body || {};
+    const { status, paymentStatus, deliveryNotes, driverName } = req.body || {};
+    if (status && !ORDER_STATUSES.includes(status)) return res.status(400).json({ error: "Invalid status" });
     const [order] = await db.select().from(orders).where(eq(orders.id, id));
     if (!order) return res.status(404).json({ error: "Order not found" });
 
     try {
+      // Every delivery needs a driver. With only one driver on the list, that driver is used.
+      let driver: string | undefined;
+      if (!isCollection(order.deliveryAddress)) {
+        const drivers = await getDrivers();
+        if (driverName !== undefined) {
+          if (!drivers.includes(driverName) && driverName !== order.driverName) return res.status(400).json({ error: "Choose a driver from the list." });
+          driver = driverName;
+        } else if (!order.driverName && ["out_for_delivery", "delivered", "completed"].includes(status)) {
+          if (drivers.length !== 1) return res.status(400).json({ error: "Choose the driver first, on the Deliveries tab." });
+          driver = drivers[0];
+        }
+      }
       if (paymentStatus === "paid" && order.paymentStatus !== "paid") {
         if (order.paymentMethod === "paynow" && req.user.role !== "admin") {
           return res.status(403).json({ error: "PayNow orders are confirmed automatically. Only an admin can mark them paid by hand." });
@@ -157,11 +170,16 @@ export async function registerAdminRoutes(app: Express) {
       }
       const update: Record<string, unknown> = {};
       if (status) {
-        if (!ORDER_STATUSES.includes(status)) return res.status(400).json({ error: "Invalid status" });
+        const done = status === "delivered" || status === "completed";
+        const out = status === "out_for_delivery";
         update.status = status;
-        if (status === "delivered" || status === "completed") update.actualDelivery = new Date();
-        if (["out_for_delivery", "delivered"].includes(status)) update.deliveryStatus = status === "delivered" ? "delivered" : "in_transit";
+        update.deliveryStatus = done ? "delivered" : out ? "in_transit" : "pending";
+        // Keep the first delivery time, and clear the times if someone moves the order back.
+        update.actualDelivery = done ? order.actualDelivery ?? new Date() : null;
+        if (out) update.dispatchedAt = order.dispatchedAt ?? new Date();
+        else if (!done) update.dispatchedAt = null;
       }
+      if (driver) update.driverName = driver;
       if (typeof deliveryNotes === "string") update.deliveryNotes = deliveryNotes.slice(0, 1000);
       if (Object.keys(update).length) {
         update.updatedAt = new Date();

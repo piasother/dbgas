@@ -251,7 +251,7 @@ export function Admin() {
     { id: 'users', name: 'Users', icon: 'fas fa-users', staff: false },
     { id: 'orders', name: 'Orders', icon: 'fas fa-shopping-cart', staff: true },
     { id: 'inquiries', name: 'Enquiries', icon: 'fas fa-inbox', staff: true },
-    { id: 'delivery', name: 'Pending Delivery', icon: 'fas fa-truck', staff: true },
+    { id: 'delivery', name: 'Deliveries', icon: 'fas fa-truck', staff: true },
     { id: 'pricing', name: 'Prices & Delivery', icon: 'fas fa-tags', staff: false },
     { id: 'products', name: 'Products', icon: 'fas fa-box', staff: false },
     { id: 'stock', name: 'Stock Management', icon: 'fas fa-warehouse', staff: true },
@@ -633,7 +633,7 @@ export function Admin() {
 
               {activeTab === 'inquiries' && <InquiriesManager />}
 
-              {activeTab === 'delivery' && <DeliveryBoard orders={orders} />}
+              {activeTab === 'delivery' && <DeliveryBoard isAdmin={isAdmin} />}
 
               {activeTab === 'pricing' && <PricesAndDelivery products={products} />}
 
