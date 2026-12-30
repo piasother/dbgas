@@ -18,7 +18,7 @@ export const LOCATIONS: Location[] = [
     sub: 'Wholesale & Retail LPG Sales',
     lines: ['Stand 15002', 'Donnington West', 'Bulawayo'],
     mapQuery: 'Stand 15002 Donnington West Bulawayo Zimbabwe',
-    hours: 'Mon–Fri 8AM–6PM · Sun 8AM–1PM · Closed Saturday',
+    hours: 'Open daily 8AM–5PM',
   },
   {
     icon: 'fas fa-store',
@@ -26,7 +26,7 @@ export const LOCATIONS: Location[] = [
     sub: 'Glengarry',
     lines: ['16a Glengarry, Harare Road', 'Bulawayo'],
     mapQuery: '16a Glengarry Harare Road Bulawayo Zimbabwe',
-    hours: 'Mon–Fri 8AM–6PM · Sun 8AM–1PM · Closed Saturday',
+    hours: 'Mon–Fri 8AM–7PM · Sun 8AM–1PM · Closed Saturday',
   },
   {
     icon: 'fas fa-tools',
@@ -34,13 +34,13 @@ export const LOCATIONS: Location[] = [
     sub: 'Drew Bulle (Pvt) Ltd',
     lines: ['Unit H23, ZITF', 'Hillside Road', 'Bulawayo'],
     mapQuery: 'ZITF Hillside Road Bulawayo Zimbabwe',
-    hours: 'Mon–Fri 8AM–6PM · Closed Saturday & Sunday',
+    hours: 'Mon–Fri 8AM–5PM · Closed Saturday & Sunday',
   },
 ];
 
-export const PHONE = '+263713314920';
-export const PHONE_DISPLAY = '071 331 4920';
-export const WHATSAPP_URL = 'https://wa.me/263713314920';
+export const PHONE = '+263789098155';
+export const PHONE_DISPLAY = '+263 78 909 8155';
+export const WHATSAPP_URL = 'https://wa.me/263789098155';
 export const EMAIL = 'accounts@drewbulle.co.zw';
 
 export function mapUrl(query: string) {

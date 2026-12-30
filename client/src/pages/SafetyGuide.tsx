@@ -57,7 +57,7 @@ export function SafetyGuide() {
         "Do NOT use electrical switches or create sparks",
         "Ventilate the area by opening doors and windows",
         "Evacuate the premises if leak is severe",
-        "Call emergency services: 0713314920"
+        "Call emergency services: +263 78 909 8155"
       ]
     },
     {
@@ -128,11 +128,11 @@ export function SafetyGuide() {
             <div className="flex justify-center space-x-8">
               <div>
                 <i className="fas fa-phone text-2xl mb-2"></i>
-                <p className="font-semibold">Emergency: 0713314920</p>
+                <p className="font-semibold">Emergency: +263 78 909 8155</p>
               </div>
               <div>
                 <i className="fab fa-whatsapp text-2xl mb-2"></i>
-                <p className="font-semibold">WhatsApp: 0713314920</p>
+                <p className="font-semibold">WhatsApp: +263 78 909 8155</p>
               </div>
             </div>
           </div>

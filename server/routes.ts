@@ -128,7 +128,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Anything else (or unset) keeps ordering paused.
   const ordersOpen = () => String(process.env.ORDERS_OPEN || "").trim().toLowerCase() === "true";
   const ORDERS_PAUSED_MESSAGE =
-    "Online ordering is paused. Please call or WhatsApp 071 331 4920 for today's price and delivery.";
+    "Online ordering is paused. Please call or WhatsApp +263 78 909 8155 for today's price and delivery.";
   app.get("/api/shop-status", (_req, res) => {
     res.set("Cache-Control", "no-store");
     res.json({ ordersOpen: ordersOpen() });

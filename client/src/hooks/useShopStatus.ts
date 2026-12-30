@@ -11,8 +11,8 @@ export function useShopStatus() {
   return { ordersOpen: data?.ordersOpen === true };
 }
 
-export const ORDER_PHONE_DISPLAY = '071 331 4920';
-export const ORDER_PHONE_TEL = '+263713314920';
+export const ORDER_PHONE_DISPLAY = '+263 78 909 8155';
+export const ORDER_PHONE_TEL = '+263789098155';
 export const whatsappOrderUrl = (item?: string) =>
-  'https://wa.me/263713314920?text=' +
+  'https://wa.me/263789098155?text=' +
   encodeURIComponent(item ? `Hi DB Gas, I'd like to order: ${item}. What is today's price?` : "Hi DB Gas, I'd like to place an order. What is today's price?");

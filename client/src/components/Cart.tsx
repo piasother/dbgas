@@ -49,7 +49,7 @@ export function Cart({ isOpen, onClose }: CartProps) {
     if (!ordersOpen) {
       toast({
         title: "Online ordering is paused",
-        description: "Please call or WhatsApp 071 331 4920 for today's price and delivery.",
+        description: "Please call or WhatsApp +263 78 909 8155 for today's price and delivery.",
       });
       window.open(whatsappOrderUrl(items.map((i) => `${i.quantity} x ${i.product.name}`).join(', ') || undefined), '_blank');
       return;
@@ -280,10 +280,10 @@ export function Cart({ isOpen, onClose }: CartProps) {
                 <h6 className="font-semibold mb-2">Delivery Information</h6>
                 <p className="text-sm mb-1"><i className="fas fa-clock mr-2"></i>Timely delivery</p>
                 <p className="text-sm mb-1"><i className="fas fa-shield-alt mr-2"></i>ZERA certified</p>
-                <p className="text-sm mb-3"><i className="fas fa-phone mr-2"></i>Support: 0713 314 920</p>
+                <p className="text-sm mb-3"><i className="fas fa-phone mr-2"></i>Support: +263 78 909 8155</p>
                 
                 <a 
-                  href="https://wa.me/263713314920" 
+                  href="https://wa.me/263789098155" 
                   target="_blank" 
                   rel="noopener noreferrer"
                   className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-md text-sm font-semibold inline-flex items-center w-full justify-center"

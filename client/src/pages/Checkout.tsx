@@ -128,7 +128,7 @@ export function Checkout() {
               <CardTitle>Online ordering is paused</CardTitle>
               <CardDescription>
                 LPG prices change daily, so we're taking orders by phone and WhatsApp for now.
-                Call 071 331 4920 or WhatsApp us for today's price and delivery.
+                Call +263 78 909 8155 or WhatsApp us for today's price and delivery.
               </CardDescription>
             </CardHeader>
             <CardContent>

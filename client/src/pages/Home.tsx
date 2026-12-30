@@ -31,7 +31,7 @@ function usePaymentResult() {
     } else if (payment === 'failed') {
       toast({ title: 'Payment not completed', description: `Your payment was cancelled or declined${ref}. Your cart is still saved, so you can try again.`, variant: 'destructive' });
     } else {
-      toast({ title: 'Something went wrong', description: 'We could not confirm your payment. Please contact us on WhatsApp 0713 314 920.', variant: 'destructive' });
+      toast({ title: 'Something went wrong', description: 'We could not confirm your payment. Please contact us on WhatsApp +263 78 909 8155.', variant: 'destructive' });
     }
     window.history.replaceState({}, '', window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps

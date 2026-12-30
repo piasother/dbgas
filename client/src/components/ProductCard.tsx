@@ -128,7 +128,7 @@ export function ProductCard({ product }: ProductCardProps) {
             <i className="fab fa-whatsapp mr-2"></i>WhatsApp to order
           </a>
           <a href={`tel:${ORDER_PHONE_TEL}`} className="text-center text-sm font-semibold text-primary underline">
-            Or call 071 331 4920
+            Or call +263 78 909 8155
           </a>
         </div>
         ) : (

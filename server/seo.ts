@@ -16,8 +16,8 @@ const SITE_URL = (process.env.SITE_URL || "https://www.dbgas.co.zw").replace(/\/
 const BUSINESS = {
   name: "DB Gas",
   legalName: "DREWBULLE Supplies (Pvt) Ltd",
-  phone: "+263713314920",
-  phoneDisplay: "071 331 4920",
+  phone: "+263789098155",
+  phoneDisplay: "+263 78 909 8155",
   email: "accounts@drewbulle.co.zw",
   street: "Stand 15002, Donnington West",
   city: "Bulawayo",
@@ -25,9 +25,9 @@ const BUSINESS = {
 };
 
 const LOCATIONS = [
-  { name: "DB Gas Head Office (Wholesale & Retail LPG Sales)", street: "Stand 15002, Donnington West", hours: "Mon–Fri 8am–6pm, Sun 8am–1pm, closed Saturday", sunday: true },
-  { name: "DB Gas Retail LPG Sales, Glengarry", street: "16a Glengarry, Harare Road", hours: "Mon–Fri 8am–6pm, Sun 8am–1pm, closed Saturday", sunday: true },
-  { name: "DB Gas Accessories, Reticulation & Delivery Bookings (Drew Bulle (Pvt) Ltd)", street: "Unit H23, ZITF, Hillside Road", hours: "Mon–Fri 8am–6pm, closed Saturday and Sunday", sunday: false },
+  { name: "DB Gas Head Office (Wholesale & Retail LPG Sales)", street: "Stand 15002, Donnington West", hours: "Open daily 8am–5pm", closes: "17:00", sunday: true },
+  { name: "DB Gas Retail LPG Sales, Glengarry", street: "16a Glengarry, Harare Road", hours: "Mon–Fri 8am–7pm, Sun 8am–1pm, closed Saturday", closes: "19:00", sunday: true },
+  { name: "DB Gas Accessories, Reticulation & Delivery Bookings (Drew Bulle (Pvt) Ltd)", street: "Unit H23, ZITF, Hillside Road", hours: "Mon–Fri 8am–5pm, closed Saturday and Sunday", closes: "17:00", sunday: false },
 ];
 
 interface SeoPage {
@@ -47,7 +47,7 @@ const PAGES: SeoPage[] = [
     path: "/",
     title: "LPG Gas Refills & Delivery in Bulawayo | DB Gas Zimbabwe",
     description:
-      "DB Gas sells LPG in Bulawayo: 9kg, 19kg and 48kg cylinder refills, wholesale bulk gas, gas installations and delivery. ZERA licensed. Call 071 331 4920.",
+      "DB Gas sells LPG in Bulawayo: 9kg, 19kg and 48kg cylinder refills, wholesale bulk gas, gas installations and delivery. ZERA licensed. Call +263 78 909 8155.",
     h1: "LPG Gas Refills, Wholesale & Installations in Bulawayo",
     intro:
       "DB Gas is a ZERA-licensed LPG supplier based in Donnington West, Bulawayo. We refill 9kg, 19kg and 48kg gas cylinders, supply bulk LPG to businesses, and install gas systems for homes, restaurants, lodges, schools and farms across Zimbabwe.",
@@ -66,7 +66,7 @@ const PAGES: SeoPage[] = [
     path: "/gas-reticulation",
     title: "LPG Gas Reticulation & Piping Installation in Bulawayo | DB Gas",
     description:
-      "DB Gas designs and installs LPG gas reticulation in Bulawayo and Zimbabwe for hotels, universities, sports venues and homes. Bulk tanks, pipework, pressure testing, ZERA compliant. Call 071 331 4920.",
+      "DB Gas designs and installs LPG gas reticulation in Bulawayo and Zimbabwe for hotels, universities, sports venues and homes. Bulk tanks, pipework, pressure testing, ZERA compliant. Call +263 78 909 8155.",
     h1: "Gas Reticulation & Piping Installation in Bulawayo",
     intro:
       "DB Gas designs, installs and pressure tests LPG gas reticulation systems for hotels, universities, sports venues, restaurants and homes across Bulawayo and Zimbabwe, piping gas safely from a central tank or cylinder bank to every point of use.",
@@ -165,13 +165,12 @@ function localBusinessSchema() {
       telephone: BUSINESS.phone,
       address: { "@type": "PostalAddress", streetAddress: l.street, addressLocality: "Bulawayo", addressCountry: "ZW" },
       openingHoursSpecification: [
-        { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as string | string[], opens: "08:00", closes: "18:00" },
+        { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as string | string[], opens: "08:00", closes: l.closes },
         ...(l.sunday ? [{ "@type": "OpeningHoursSpecification", dayOfWeek: "Sunday" as string | string[], opens: "08:00", closes: "13:00" }] : []),
       ],
     })),
     openingHoursSpecification: [
-      { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "08:00", closes: "18:00" },
-      { "@type": "OpeningHoursSpecification", dayOfWeek: "Sunday", opens: "08:00", closes: "13:00" },
+      { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], opens: "08:00", closes: "17:00" },
     ],
     makesOffer: ["LPG cylinder refills", "Wholesale LPG supply", "LPG gas installations", "LPG accessories"].map((n) => ({
       "@type": "Offer",
