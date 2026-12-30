@@ -42,6 +42,38 @@ export interface OrderLine {
 export const gasKg = (lines: OrderLine[]) =>
   lines.reduce((t, l) => t + (l.priceTier ? (l.weightKg || 0) * l.quantity : 0), 0);
 
+/** Refills are filled from the bulk tank. Swaps are cylinders filled beforehand, so they keep their own count. */
+export const isTankRefill = (p: { priceTier?: string | null; weightKg?: number | null }) =>
+  !!p.weightKg && !!p.priceTier && p.priceTier !== "corporate";
+
+/** What can happen to the gas in the bulk tank, besides online orders (those are taken off automatically). */
+export const GAS_ENTRIES = {
+  site_sale: { label: "Site sales", sign: -1 },
+  gg_transfer: { label: "Sent to Glengarry", sign: -1 },
+  cylinders: { label: "Filled into swap cylinders", sign: -1 },
+  loss: { label: "Lost: leaks or testing", sign: -1 },
+  load: { label: "New load received", sign: 1 },
+  count: { label: "Tank reading", sign: 0 }, // the balance starts again from this figure
+} as const;
+export type GasEntryType = keyof typeof GAS_ENTRIES;
+
+export interface TankGas {
+  /** false until the first tank reading. Until then, products keep their own counts. */
+  on: boolean;
+  /** kg in the tank after everything recorded, including online orders still to be filled. */
+  balance: number;
+  /** Online refills stop when the tank gets down to this many kg. */
+  reserve: number;
+  /** kg that can still be sold online. */
+  available: number;
+}
+
+export interface GasEntry { id: number; day: string; type: GasEntryType; kg: number; note: string | null; by: string | null; counted: boolean }
+export interface GasDay { day: string; site: number; online: number; other: number; load: number }
+export interface TankGasReport extends TankGas { countedOn: string | null; waiting: number; entries: GasEntry[]; days: GasDay[] }
+
+export const DEFAULT_GAS_RESERVE = 500;
+
 export const DEFAULT_DRIVERS = ["Spencer"];
 
 export const COLLECT_ADDRESS = "COLLECT: Head Office, Stand 15002, Donnington West";

@@ -10,6 +10,7 @@ import { syncCatalogueDefaults } from "./content-sync";
 import { registerAdminRoutes } from "./admin-routes";
 import { notifyBusiness } from "./mailer";
 import { describeFee, describeItems } from "./orders";
+import { registerTankGas, withTankGas } from "./tank-gas";
 import { applyPhase1Once, getShopPrices, linkProductsToPricesOnce, migrateShop, registerShopSettings } from "./shop-settings";
 import {
   buildOrderItems,
@@ -68,6 +69,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   await linkProductsToPricesOnce();
   await applyPhase1Once();
   registerShopSettings(app);
+  registerTankGas(app);
   await registerAdminRoutes(app);
 
   // Auth routes
@@ -85,7 +87,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/products", async (req, res) => {
     try {
       const products = await storage.getProducts();
-      res.json(products);
+      res.json(await withTankGas(products));
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch products" });
     }
@@ -104,7 +106,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Product not found" });
       }
       
-      res.json(product);
+      res.json((await withTankGas([product]))[0]);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch product" });
     }
@@ -619,7 +621,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Stock management routes (admin only)
   app.get("/api/admin/stock-status", isStaff, async (req, res) => {
     try {
-      const stockStatus = await storage.getProductsByStockStatus();
+      const all = await withTankGas(await storage.getProducts());
+      const stockStatus = {
+        inStock: all.filter((p) => p.stockQuantity > p.lowStockThreshold),
+        lowStock: all.filter((p) => p.stockQuantity > 0 && p.stockQuantity <= p.lowStockThreshold),
+        outOfStock: all.filter((p) => p.stockQuantity === 0),
+      };
       res.json(stockStatus);
     } catch (error) {
       console.error("Error fetching stock status:", error);

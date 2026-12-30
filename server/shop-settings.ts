@@ -18,7 +18,7 @@ const DRIVERS_KEY = "delivery_drivers";
 const PHASE_1_KEY = "delivery_phase_1_applied";
 type Tx = Pick<typeof db, "select" | "insert" | "update">;
 
-async function readJson<T>(key: string): Promise<T | null> {
+export async function readJson<T>(key: string): Promise<T | null> {
   const [row] = await db.select().from(adminSettings).where(eq(adminSettings.settingKey, key));
   try {
     return row?.settingValue ? (JSON.parse(row.settingValue) as T) : null;
@@ -27,7 +27,7 @@ async function readJson<T>(key: string): Promise<T | null> {
   }
 }
 
-async function writeJson(tx: Tx, key: string, value: unknown, description: string, userId?: string) {
+export async function writeJson(tx: Tx, key: string, value: unknown, description: string, userId?: string) {
   const settingValue = JSON.stringify(value);
   await tx
     .insert(adminSettings)
@@ -73,6 +73,9 @@ export async function migrateShop() {
   await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_fee integer`);
   await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS driver_name text`);
   await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS dispatched_at timestamp`);
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS gas_entries (
+    id serial PRIMARY KEY, day text NOT NULL, type text NOT NULL, kg double precision NOT NULL, note text,
+    created_by varchar REFERENCES users(id), created_at timestamp NOT NULL DEFAULT now())`);
 }
 
 /** Once only: link the existing refills and swaps to the per-kg prices. */

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, varchar, jsonb, index, decimal } from "drizzle-orm/pg-core";
+import { doublePrecision, pgTable, text, serial, integer, boolean, timestamp, varchar, jsonb, index, decimal } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -116,6 +116,17 @@ export const orders = pgTable("orders", {
   pollUrl: text("poll_url"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Gas in and out of the Donnington bulk tank, except online orders.
+export const gasEntries = pgTable("gas_entries", {
+  id: serial("id").primaryKey(),
+  day: text("day").notNull(), // YYYY-MM-DD in Bulawayo
+  type: text("type").notNull(), // see GAS_ENTRIES in shared/shop.ts
+  kg: doublePrecision("kg").notNull(),
+  note: text("note"),
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 // Delivery tracking events
