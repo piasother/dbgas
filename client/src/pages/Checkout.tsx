@@ -12,20 +12,23 @@ import { useMutation } from "@tanstack/react-query";
 import { Loader2, CreditCard, Smartphone, DollarSign } from "lucide-react";
 import { useLocation } from "wouter";
 import { useShopStatus, whatsappOrderUrl } from "@/hooks/useShopStatus";
-import { FulfilmentPicker, fulfilmentAddress, type Fulfilment } from "@/components/FulfilmentPicker";
+import { FulfilmentPicker, EMPTY_FULFILMENT } from "@/components/FulfilmentPicker";
+import { useDeliveryQuote } from "@/hooks/useDelivery";
+import { serverMessage } from "@/lib/errors";
 
 export function Checkout() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
-  const { items, getTotalPrice } = useCart();
+  const { items } = useCart();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [paymentMethod, setPaymentMethod] = useState("paynow");
   const { ordersOpen, paynowReady, isLoading: statusLoading } = useShopStatus();
-  const [fulfilment, setFulfilment] = useState<Fulfilment>({ method: 'collect', address: '' });
+  const [fulfilment, setFulfilment] = useState(EMPTY_FULFILMENT);
+  const { quote, missing, totalCents } = useDeliveryQuote(fulfilment, items);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
 
-  const total = getTotalPrice() / 100; // prices are stored in cents
+  const total = totalCents / 100; // prices are stored in cents
 
   useEffect(() => {
     if (authLoading) return; // wait until we know whether the customer is signed in
@@ -74,7 +77,7 @@ export function Checkout() {
     onError: (error: any) => {
       toast({
         title: "Payment Error",
-        description: error.message || "Failed to process payment",
+        description: serverMessage(error, "Failed to process payment"),
         variant: "destructive",
       });
     },
@@ -99,13 +102,8 @@ export function Checkout() {
       return;
     }
 
-    const deliveryAddress = fulfilmentAddress(fulfilment);
-    if (!deliveryAddress) {
-      toast({
-        title: "Delivery Address Required",
-        description: "Please enter your delivery address, or choose Collect.",
-        variant: "destructive",
-      });
+    if (missing) {
+      toast({ title: "Check your delivery details", description: missing, variant: "destructive" });
       return;
     }
 
@@ -120,7 +118,7 @@ export function Checkout() {
       paymentMethod: paymentMethod,
       phoneNumber: phoneNumber,
       email: email,
-      deliveryAddress,
+      fulfilment,
       customerName: user && typeof user === 'object' && 'firstName' in user && 'lastName' in user && (user as any).firstName && (user as any).lastName 
         ? `${(user as any).firstName} ${(user as any).lastName}` 
         : (user && typeof user === 'object' && 'email' in user && (user as any).email) || "Customer",
@@ -188,6 +186,12 @@ export function Checkout() {
                     </p>
                   </div>
                 ))}
+                {fulfilment.method === "deliver" && !quote.error && (
+                  <div className="flex justify-between items-center py-2">
+                    <span>Delivery{fulfilment.area ? ` to ${fulfilment.area}` : ""}</span>
+                    <span className="font-medium">{quote.fee === null ? "To be confirmed" : quote.fee === 0 ? "Included" : `$${(quote.fee / 100).toFixed(2)}`}</span>
+                  </div>
+                )}
                 <div className="pt-4 border-t">
                   <div className="flex justify-between items-center text-lg font-bold">
                     <span>Total:</span>
@@ -234,7 +238,7 @@ export function Checkout() {
                   </div>
                 </div>
 
-                <FulfilmentPicker value={fulfilment} onChange={setFulfilment} />
+                <FulfilmentPicker value={fulfilment} onChange={setFulfilment} quote={quote} />
 
                 {/* Customer Details */}
                 <div className="space-y-4">

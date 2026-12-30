@@ -3,7 +3,7 @@ import { useCart } from '@/hooks/useCart';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
-import { isAvailable } from '@/lib/pricing';
+import { isAvailable, isRefill } from '@/lib/pricing';
 import { useShopStatus, whatsappOrderUrl, ORDER_PHONE_TEL } from '@/hooks/useShopStatus';
 
 interface ProductCardProps {
@@ -87,7 +87,12 @@ export function ProductCard({ product }: ProductCardProps) {
         <div className="mb-4">
           {available ? (
             <div className="flex items-center space-x-2">
-              {product.stockQuantity <= product.lowStockThreshold ? (
+              {isRefill(product) ? (
+                <>
+                  <span className="inline-block w-2 h-2 bg-green-500 rounded-full"></span>
+                  <span className="text-sm text-green-600 font-medium">Available</span>
+                </>
+              ) : product.stockQuantity <= product.lowStockThreshold ? (
                 <>
                   <span className="inline-block w-2 h-2 bg-yellow-500 rounded-full"></span>
                   <span className="text-sm text-yellow-600 font-medium">

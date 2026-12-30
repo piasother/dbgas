@@ -1,14 +1,13 @@
-import { COLLECT_ADDRESS, COLLECT_NOTE, DELIVERY_NOTE } from '@/hooks/useShopStatus';
+import type { DeliveryInput, DeliveryQuote } from '@shared/shop';
+import { COLLECT_NOTE } from '@/hooks/useShopStatus';
+import { useDeliveryZones } from '@/hooks/useDelivery';
+import { SuburbPicker } from './SuburbPicker';
 
-export interface Fulfilment {
-  method: 'collect' | 'deliver';
-  address: string;
-}
+export const EMPTY_FULFILMENT: DeliveryInput = { method: 'collect', area: '', street: '' };
 
-export const fulfilmentAddress = (f: Fulfilment) =>
-  f.method === 'collect' ? COLLECT_ADDRESS : f.address.trim();
-
-export function FulfilmentPicker({ value, onChange }: { value: Fulfilment; onChange: (f: Fulfilment) => void }) {
+export function FulfilmentPicker({ value, onChange, quote }: { value: DeliveryInput; onChange: (f: DeliveryInput) => void; quote: DeliveryQuote }) {
+  const zones = useDeliveryZones();
+  const showError = quote.error && (value.area || quote.error.startsWith('The 48kg'));
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-medium mb-2">Collection or delivery</legend>
@@ -26,18 +25,23 @@ export function FulfilmentPicker({ value, onChange }: { value: Fulfilment; onCha
         ))}
       </div>
       {value.method === 'deliver' && (
-        <textarea
-          aria-label="Delivery address"
-          value={value.address}
-          onChange={(e) => onChange({ ...value, address: e.target.value })}
-          className="w-full p-3 border border-gray-300 rounded-md"
-          rows={3}
-          maxLength={500}
-          placeholder="Street address and suburb"
-          required
-        />
+        <>
+          <SuburbPicker zones={zones} value={value.area} onChange={(area) => onChange({ ...value, area })} />
+          <label className="block">
+            <span className="block text-sm font-medium mb-1">House number and street</span>
+            <input
+              value={value.street}
+              onChange={(e) => onChange({ ...value, street: e.target.value })}
+              className="w-full p-3 border border-gray-300 rounded-md"
+              maxLength={300}
+              autoComplete="address-line1"
+            />
+          </label>
+        </>
       )}
-      <p className="text-sm text-gray-600">{value.method === 'collect' ? COLLECT_NOTE : DELIVERY_NOTE}</p>
+      <p className={`text-sm ${showError ? 'text-red-700' : 'text-gray-600'}`}>
+        {value.method === 'collect' ? COLLECT_NOTE : showError ? quote.error : quote.note}
+      </p>
     </fieldset>
   );
 }

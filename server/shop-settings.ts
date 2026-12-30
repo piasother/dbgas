@@ -1,0 +1,130 @@
+// Per-kg prices and delivery areas, both editable in Admin -> Prices & Delivery.
+import type { Express } from "express";
+import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "./db";
+import { adminSettings, products } from "@shared/schema";
+import { DEFAULT_PRICES, DEFAULT_ZONES, PRICE_TIERS, type DeliveryZone, type ShopPrices } from "@shared/shop";
+import { isAdmin } from "./auth";
+import { cleanPaynowKeys, newPaymentReference, startPaynowPayment } from "./orders";
+
+const PRICES_KEY = "shop_prices";
+const ZONES_KEY = "delivery_zones";
+type Tx = Pick<typeof db, "select" | "insert" | "update">;
+
+async function readJson<T>(key: string): Promise<T | null> {
+  const [row] = await db.select().from(adminSettings).where(eq(adminSettings.settingKey, key));
+  try {
+    return row?.settingValue ? (JSON.parse(row.settingValue) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeJson(tx: Tx, key: string, value: unknown, description: string, userId?: string) {
+  const settingValue = JSON.stringify(value);
+  await tx
+    .insert(adminSettings)
+    .values({ settingKey: key, settingValue, settingType: "json", description, updatedBy: userId })
+    .onConflictDoUpdate({ target: adminSettings.settingKey, set: { settingValue, updatedBy: userId, updatedAt: new Date() } });
+}
+
+export const getShopPrices = async (): Promise<ShopPrices> => (await readJson<ShopPrices>(PRICES_KEY)) ?? DEFAULT_PRICES;
+export const getDeliveryZones = async (): Promise<DeliveryZone[]> => (await readJson<DeliveryZone[]>(ZONES_KEY)) ?? DEFAULT_ZONES;
+
+/** Set the price of every per-kg product from its weight and the current rates. */
+export async function applyPrices(tx: Tx, prices: ShopPrices) {
+  for (const tier of PRICE_TIERS) {
+    await tx
+      .update(products)
+      .set({ price: sql`${products.weightKg} * ${prices[tier]}::int`, updatedAt: new Date() })
+      .where(sql`${products.priceTier} = ${tier} and ${products.weightKg} > 0`);
+  }
+}
+
+/** Runs before anything reads the products or orders tables. */
+export async function migrateShop() {
+  await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS weight_kg integer`);
+  await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS price_tier text`);
+  await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_area text`);
+  await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_fee integer`);
+}
+
+/** Once only: link the existing refills and swaps to the per-kg prices. */
+export async function linkProductsToPricesOnce() {
+  if (await readJson(PRICES_KEY)) return;
+  const all = await db.select().from(products);
+  if (!all.length) return;
+  await db.transaction(async (tx) => {
+    for (const p of all) {
+      const kg = Number(/^(\d+)\s*kg\b/i.exec(p.name)?.[1] || 0);
+      const tier = !kg ? null : /\bswap\b/i.test(p.name) ? "corporate" : /\brefill\b/i.test(p.name) ? (kg >= 48 ? "wholesale" : "retail") : null;
+      if (!tier) continue;
+      const set: Record<string, unknown> = { weightKg: kg, priceTier: tier };
+      if (tier === "wholesale" && p.description.trim() === p.name) {
+        set.description = "Wholesale price for the gas only. Bring your 48kg cylinder to Donnington and we fill it.";
+      }
+      await tx.update(products).set(set).where(eq(products.id, p.id));
+    }
+    await applyPrices(tx as unknown as Tx, DEFAULT_PRICES);
+    await writeJson(tx as unknown as Tx, PRICES_KEY, DEFAULT_PRICES, "LPG prices in cents per kg");
+  });
+}
+
+const rate = z.coerce.number().min(0.1, "Price per kg is too low").max(20, "Price per kg is too high");
+const pricesInput = z.object({ retail: rate, wholesale: rate, corporate: rate }); // dollars per kg
+const zonesInput = z
+  .array(
+    z.object({
+      name: z.string().trim().min(2, "Each delivery zone needs a name").max(60),
+      fee: z.number().int().min(0).max(100_000).nullable(),
+      areas: z.array(z.string().trim().min(2).max(60)).min(1, "Each delivery zone needs at least one suburb").max(300),
+    }),
+  )
+  .min(1)
+  .max(20);
+
+export function registerShopSettings(app: Express) {
+  app.get("/api/delivery-zones", async (_req, res) => {
+    res.set("Cache-Control", "no-cache").json(await getDeliveryZones());
+  });
+
+  app.put("/api/admin/prices", isAdmin, async (req: any, res) => {
+    const parsed = pricesInput.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0]?.message || "Please check the prices" });
+    const prices = Object.fromEntries(PRICE_TIERS.map((t) => [t, Math.round(parsed.data[t] * 100)])) as ShopPrices;
+    await db.transaction(async (tx) => {
+      await writeJson(tx as unknown as Tx, PRICES_KEY, prices, "LPG prices in cents per kg", req.user.claims.sub);
+      await applyPrices(tx as unknown as Tx, prices);
+    });
+    res.json(prices);
+  });
+
+  app.put("/api/admin/delivery-zones", isAdmin, async (req: any, res) => {
+    const parsed = zonesInput.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0]?.message || "Please check the delivery areas" });
+    const seen = new Set<string>();
+    for (const a of parsed.data.flatMap((zone) => zone.areas)) {
+      if (seen.has(a.toLowerCase())) return res.status(400).json({ error: `${a} is listed twice` });
+      seen.add(a.toLowerCase());
+    }
+    await writeJson(db, ZONES_KEY, parsed.data, "Delivery zones and fees", req.user.claims.sub);
+    res.json(parsed.data);
+  });
+
+  // Asks Paynow to accept a $1 request without paying it. No order is created.
+  app.post("/api/admin/test-paynow", isAdmin, async (req: any, res) => {
+    const { id, key, keyWasCleaned } = cleanPaynowKeys();
+    if (!id || !key) return res.status(400).json({ error: "PAYNOW_INTEGRATION_ID or PAYNOW_INTEGRATION_KEY is missing in cPanel." });
+    const facts = `The site is using Integration ID ${id} and a key of ${key.length} characters (Paynow keys normally have 36).`;
+    const base = `${req.protocol}://${req.get("host")}`;
+    const r = await startPaynowPayment({
+      base, returnPath: "/admin", reference: newPaymentReference("TEST"), email: req.user.claims.email, title: "Connection check", cents: 100,
+    });
+    if (r.ok) return res.json({ message: `Paynow accepted the ID and key. ${facts}${keyWasCleaned ? " Extra spaces or quotes around the saved values were ignored." : ""}` });
+    const reason = /invalid hash/i.test(r.error)
+      ? "The key does not belong to this Integration ID. Copy both again from the same Paynow integration into cPanel, then restart the app."
+      : `Paynow said: ${r.error}`;
+    res.status(502).json({ error: `${reason} ${facts}` });
+  });
+}

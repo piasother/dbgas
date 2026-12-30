@@ -1,9 +1,12 @@
-import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { useCart } from '@/hooks/useCart';
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import type { Product } from '@shared/schema';
+import { useCart, syncCartPrices } from '@/hooks/useCart';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
-import { FulfilmentPicker, fulfilmentAddress, type Fulfilment } from './FulfilmentPicker';
+import { FulfilmentPicker, EMPTY_FULFILMENT } from './FulfilmentPicker';
+import { useDeliveryQuote } from '@/hooks/useDelivery';
+import { serverMessage } from '@/lib/errors';
 import { useShopStatus, whatsappOrderUrl } from '@/hooks/useShopStatus';
 
 interface CartProps {
@@ -16,7 +19,12 @@ export function Cart({ isOpen, onClose }: CartProps) {
   const { toast } = useToast();
   const [showCheckout, setShowCheckout] = useState(false);
   const { ordersOpen, paynowReady } = useShopStatus();
-  const [fulfilment, setFulfilment] = useState<Fulfilment>({ method: 'collect', address: '' });
+  const [fulfilment, setFulfilment] = useState(EMPTY_FULFILMENT);
+  const { quote, missing, totalCents } = useDeliveryQuote(fulfilment, items);
+  const { data: products } = useQuery<Product[]>({ queryKey: ['/api/products'] });
+  useEffect(() => {
+    if (products) syncCartPrices(products);
+  }, [products]);
   const [customerData, setCustomerData] = useState({
     customerName: '',
     customerPhone: '',
@@ -38,11 +46,9 @@ export function Cart({ isOpen, onClose }: CartProps) {
       setCustomerData({ customerName: '', customerPhone: '', paymentMethod: '' });
     },
     onError: (error: Error) => {
-      let reason = "";
-      try { reason = JSON.parse(error.message.replace(/^\d+:\s*/, "")).error || ""; } catch { /* not JSON */ }
       toast({
         title: "Failed to Place Order",
-        description: reason || "Please try again or contact us via WhatsApp.",
+        description: serverMessage(error, "Please try again or contact us via WhatsApp."),
         variant: "destructive",
       });
     }
@@ -70,7 +76,7 @@ export function Cart({ isOpen, onClose }: CartProps) {
 
   const handlePlaceOrder = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customerData.customerName || !customerData.customerPhone || !fulfilmentAddress(fulfilment) || !customerData.paymentMethod) {
+    if (!customerData.customerName || !customerData.customerPhone || !customerData.paymentMethod) {
       toast({
         title: "Please fill in all fields",
         description: "All fields are required to place your order.",
@@ -79,11 +85,15 @@ export function Cart({ isOpen, onClose }: CartProps) {
       return;
     }
 
+    if (missing) {
+      toast({ title: "Check your delivery details", description: missing, variant: "destructive" });
+      return;
+    }
+
     const orderData = {
       ...customerData,
-      deliveryAddress: fulfilmentAddress(fulfilment),
+      fulfilment,
       items: JSON.stringify(items),
-      totalAmount: getTotalPrice()
     };
 
     orderMutation.mutate(orderData);
@@ -224,10 +234,16 @@ export function Cart({ isOpen, onClose }: CartProps) {
                   <span>${((item.product.price * item.quantity) / 100).toFixed(2)}</span>
                 </div>
               ))}
+              {fulfilment.method === 'deliver' && !quote.error && (
+                <div className="flex justify-between text-sm mb-2">
+                  <span>Delivery</span>
+                  <span>{quote.fee === null ? 'To be confirmed' : quote.fee === 0 ? 'Included' : `$${(quote.fee / 100).toFixed(2)}`}</span>
+                </div>
+              )}
               <hr className="my-3" />
               <div className="flex justify-between font-semibold">
                 <span>Total</span>
-                <span>${(getTotalPrice() / 100).toFixed(2)}</span>
+                <span>${(totalCents / 100).toFixed(2)}</span>
               </div>
             </div>
 
@@ -256,7 +272,7 @@ export function Cart({ isOpen, onClose }: CartProps) {
                 />
               </div>
               
-              <FulfilmentPicker value={fulfilment} onChange={setFulfilment} />
+              <FulfilmentPicker value={fulfilment} onChange={setFulfilment} quote={quote} />
               
               <select 
                 name="paymentMethod"

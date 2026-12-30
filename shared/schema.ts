@@ -17,6 +17,8 @@ export const products = pgTable("products", {
   leadTime: integer("lead_time").default(0), // days for restocking
   sku: text("sku").unique(), // Stock Keeping Unit
   supplier: text("supplier"),
+  weightKg: integer("weight_kg"), // gas weight, for products priced per kg
+  priceTier: text("price_tier"), // retail | wholesale | corporate; empty = fixed price
   lastRestockedAt: timestamp("last_restocked_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -95,6 +97,8 @@ export const orders = pgTable("orders", {
   phoneNumber: text("phone_number"),
   email: text("email"),
   deliveryAddress: text("delivery_address"),
+  deliveryArea: text("delivery_area"),
+  deliveryFee: integer("delivery_fee"), // cents, included in total; empty = to be confirmed
   paymentMethod: text("payment_method").notNull(),
   paymentStatus: text("payment_status").default("pending"),
   items: text("items").notNull(), // JSON string of cart items

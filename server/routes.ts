@@ -9,11 +9,14 @@ import { setupAuth, isAuthenticated, isAdmin, isStaff, toPublicUser, ROLES, isOw
 import { syncCatalogueDefaults } from "./content-sync";
 import { registerAdminRoutes } from "./admin-routes";
 import { notifyBusiness } from "./mailer";
-import { describeItems } from "./orders";
+import { describeFee, describeItems } from "./orders";
+import { getShopPrices, linkProductsToPricesOnce, migrateShop, registerShopSettings } from "./shop-settings";
 import {
   buildOrderItems,
   newPaymentReference,
-  getPaynow,
+  cleanPaynowKeys,
+  resolveDelivery,
+  startPaynowPayment,
   verifyAndApplyPaynowStatus,
   findOrderByReference,
   findOrderById,
@@ -60,7 +63,10 @@ const upload = multer({
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
+  await migrateShop();
   await syncCatalogueDefaults();
+  await linkProductsToPricesOnce();
+  registerShopSettings(app);
   await registerAdminRoutes(app);
 
   // Auth routes
@@ -126,12 +132,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Online ordering is open by default. Set ORDERS_OPEN=false in cPanel to pause it.
   const ordersOpen = () => String(process.env.ORDERS_OPEN || "").trim().toLowerCase() !== "false";
-  const paynowReady = () => Boolean(process.env.PAYNOW_INTEGRATION_ID && process.env.PAYNOW_INTEGRATION_KEY);
+  const paynowReady = () => Boolean(cleanPaynowKeys().id && cleanPaynowKeys().key);
   const ORDERS_PAUSED_MESSAGE =
     "Online ordering is paused. Please call or WhatsApp +263 78 909 8155 for today's price and delivery.";
-  app.get("/api/shop-status", (_req, res) => {
+  app.get("/api/shop-status", async (_req, res) => {
     res.set("Cache-Control", "no-store");
-    res.json({ ordersOpen: ordersOpen(), paynowReady: paynowReady() });
+    res.json({ ordersOpen: ordersOpen(), paynowReady: paynowReady(), prices: await getShopPrices() });
   });
 
   // Create order (cash / EcoCash on delivery). Prices are computed on the server.
@@ -141,13 +147,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const body = req.body || {};
       const customerName = String(body.customerName || "").trim().slice(0, 120);
       const customerPhone = String(body.customerPhone || body.phoneNumber || "").trim().slice(0, 40);
-      const deliveryAddress = String(body.deliveryAddress || "").trim().slice(0, 500);
       const paymentMethod = String(body.paymentMethod || "").trim().slice(0, 40);
-      if (!customerName || !customerPhone || !deliveryAddress || !paymentMethod) {
-        return res.status(400).json({ error: "Name, phone, delivery address and payment method are required" });
+      if (!customerName || !customerPhone || !paymentMethod) {
+        return res.status(400).json({ error: "Name, phone and payment method are required" });
       }
 
-      const { items, totalCents } = await buildOrderItems(body.items);
+      const { items, totalCents: itemsCents } = await buildOrderItems(body.items);
+      const delivery = await resolveDelivery(body.fulfilment, items);
+      const totalCents = itemsCents + (delivery.deliveryFee ?? 0);
       const userId = req.isAuthenticated && req.isAuthenticated() && req.user ? req.user.claims.sub : null;
 
       const order = await storage.createOrder({
@@ -156,7 +163,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         customerPhone,
         phoneNumber: customerPhone,
         email: body.email ? String(body.email).slice(0, 200) : null,
-        deliveryAddress,
+        ...delivery,
         paymentMethod,
         paymentStatus: "pending",
         items: JSON.stringify(items),
@@ -169,7 +176,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ["Payment", paymentMethod],
         ["Customer", customerName],
         ["Phone", customerPhone],
-        ["Delivery address", deliveryAddress],
+        ["Delivery address", delivery.deliveryAddress],
+        ["Delivery fee", describeFee(delivery)],
         ["Items", describeItems(items)],
       ]);
       res.status(201).json({ id: order.id, total: order.total, status: order.status });
@@ -342,10 +350,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!payerEmail) return res.status(400).json({ success: false, error: "Email is required" });
       if (!phoneNumber) return res.status(400).json({ success: false, error: "Phone number is required" });
 
-      const deliveryAddress = String(req.body?.deliveryAddress || "").trim().slice(0, 500);
-      if (!deliveryAddress) return res.status(400).json({ success: false, error: "Choose collection or enter a delivery address" });
-
-      const { items, totalCents } = await buildOrderItems(req.body?.items);
+      const { items, totalCents: itemsCents } = await buildOrderItems(req.body?.items);
+      const delivery = await resolveDelivery(req.body?.fulfilment, items);
+      const totalCents = itemsCents + (delivery.deliveryFee ?? 0);
       const reference = newPaymentReference();
 
       // Create the order first so the return link can carry its id.
@@ -361,23 +368,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         customerPhone: String(phoneNumber).slice(0, 40),
         phoneNumber: String(phoneNumber).slice(0, 40),
         email: payerEmail,
-        deliveryAddress,
+        ...delivery,
         paynowReference: reference,
       } as any);
 
       const base = `${req.protocol}://${req.get("host")}`;
-      const paynow = getPaynow(`${base}/api/paynow/result`, `${base}/api/paynow/return?order=${order.id}`);
-      const payment = paynow.createPayment(reference, payerEmail);
-      for (const item of items) {
-        // Paynow expects amounts in dollars; our prices are stored in cents.
-        payment.add(`${item.product.name} x${item.quantity}`, (item.product.price * item.quantity) / 100);
-      }
-
-      const response: any = await paynow.send(payment);
-      if (!response?.success) {
-        console.error("PayNow payment creation failed:", response?.error);
+      const response = await startPaynowPayment({
+        base,
+        returnPath: `/api/paynow/return?order=${order.id}`,
+        reference,
+        email: payerEmail,
+        title: `Order ${order.id}: ${items.map((i) => `${i.quantity} x ${i.product.name}`).join(", ")}`.slice(0, 180),
+        cents: totalCents,
+      });
+      if (!response.ok) {
+        console.error(`Paynow refused order #${order.id}: ${response.error}`);
         await storage.updateOrderStatus(order.id, "cancelled");
-        return res.status(400).json({ success: false, error: response?.error || "Failed to create payment" });
+        return res.status(502).json({
+          success: false,
+          error: "Online payment isn't available right now. Your cart is saved. Please choose Pay on Delivery / Collection, or WhatsApp us on +263 78 909 8155.",
+        });
       }
 
       await db.update(orders).set({ pollUrl: response.pollUrl, updatedAt: new Date() }).where(eq(orders.id, order.id));

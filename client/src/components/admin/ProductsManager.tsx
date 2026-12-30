@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Product } from "@shared/schema";
+import { PRICE_TIERS, TIER_LABELS } from "@shared/shop";
 import { useToast } from "@/hooks/use-toast";
 import { adminFetch, uploadImage, money } from "./api";
 
@@ -16,6 +17,8 @@ type Draft = {
   lowStockThreshold: string;
   sku: string;
   supplier: string;
+  weightKg: string;
+  priceTier: string;
 };
 
 const empty: Draft = {
@@ -29,6 +32,8 @@ const empty: Draft = {
   lowStockThreshold: "5",
   sku: "",
   supplier: "",
+  weightKg: "",
+  priceTier: "",
 };
 
 const fromProduct = (p: Product): Draft => ({
@@ -43,6 +48,8 @@ const fromProduct = (p: Product): Draft => ({
   lowStockThreshold: String(p.lowStockThreshold ?? 5),
   sku: p.sku || "",
   supplier: p.supplier || "",
+  weightKg: p.weightKg ? String(p.weightKg) : "",
+  priceTier: p.priceTier || "",
 });
 
 const input = "w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary/40";
@@ -81,6 +88,8 @@ export function ProductsManager({ products }: { products: Product[] }) {
         lowStockThreshold: Number(draft.lowStockThreshold || 0),
         sku: draft.sku || null,
         supplier: draft.supplier || null,
+        priceTier: draft.priceTier || null,
+        weightKg: draft.priceTier ? Number(draft.weightKg) : null,
       };
       if (draft.id) await adminFetch("PUT", `/api/admin/products/${draft.id}`, body);
       else await adminFetch("POST", "/api/admin/products", body);
@@ -183,9 +192,21 @@ export function ProductsManager({ products }: { products: Product[] }) {
               </label>
               <label className="block">
                 <span className="text-sm font-medium text-gray-700">Price (USD) *</span>
-                <input className={input} type="number" step="0.01" min="0" value={draft.price} onChange={set("price")} required placeholder="93.60" />
-                <span className="text-xs text-gray-500">Retail LPG: 48kg × $1.95 = $93.60</span>
+                <input className={input} type="number" step="0.01" min="0" value={draft.priceTier ? "" : draft.price} onChange={set("price")} required={!draft.priceTier} disabled={!!draft.priceTier} placeholder={draft.priceTier ? "Worked out from the per-kg price" : "18.00"} />
               </label>
+              <label className="block">
+                <span className="text-sm font-medium text-gray-700">Price type</span>
+                <select className={input} value={draft.priceTier} onChange={set("priceTier")}>
+                  <option value="">Fixed price</option>
+                  {PRICE_TIERS.map((t) => <option key={t} value={t}>{TIER_LABELS[t]} per kg</option>)}
+                </select>
+              </label>
+              {draft.priceTier && (
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-700">Gas weight (kg) *</span>
+                  <input className={input} type="number" min="1" step="1" required value={draft.weightKg} onChange={set("weightKg")} />
+                </label>
+              )}
               <label className="block">
                 <span className="text-sm font-medium text-gray-700">Category *</span>
                 <select className={input} value={draft.category} onChange={set("category")}>

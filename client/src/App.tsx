@@ -14,6 +14,7 @@ import { GasReticulation } from "@/pages/GasReticulation";
 import { Admin } from "@/pages/Admin";
 import { Login } from "@/pages/Login";
 import { ResetPassword } from "@/pages/ResetPassword";
+import { DeliveryAreas } from "@/pages/DeliveryAreas";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/installation-guide" component={InstallationGuide} />
       <Route path="/storage-checklist" component={StorageChecklist} />
       <Route path="/gas-reticulation" component={GasReticulation} />
+      <Route path="/delivery-areas" component={DeliveryAreas} />
       <Route path="/admin" component={Admin} />
       <Route path="/login" component={Login} />
       <Route path="/reset-password" component={ResetPassword} />

@@ -28,42 +28,33 @@ export function Inventory() {
     notes: ''
   });
 
-  // Redirect to login if not authenticated
+  // This is a staff stock screen. Customers who land here (e.g. from Google) go to the shop.
+  const isStaff = ["admin", "staff"].includes((user as any)?.role);
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      toast({
-        title: "Unauthorized",
-        description: "You are logged out. Logging in again...",
-        variant: "destructive",
-      });
-      setTimeout(() => {
-        window.location.href = "/api/login";
-      }, 500);
-      return;
-    }
-  }, [isAuthenticated, isLoading, toast]);
+    if (!isLoading && !isStaff) window.location.replace("/#shop");
+  }, [isLoading, isStaff]);
 
   const { data: products, isLoading: productsLoading } = useQuery({
     queryKey: ["/api/products"],
-    enabled: isAuthenticated,
+    enabled: isStaff,
     retry: false,
   });
 
   const { data: lowStockProducts } = useQuery({
     queryKey: ["/api/inventory/low-stock"],
-    enabled: isAuthenticated,
+    enabled: isStaff,
     retry: false,
   });
 
   const { data: stockAlerts } = useQuery({
     queryKey: ["/api/inventory/alerts"],
-    enabled: isAuthenticated,
+    enabled: isStaff,
     retry: false,
   });
 
   const { data: inventoryMovements } = useQuery({
     queryKey: ["/api/inventory/movements"],
-    enabled: isAuthenticated,
+    enabled: isStaff,
     retry: false,
   });
 
@@ -175,7 +166,7 @@ export function Inventory() {
     }
   };
 
-  if (isLoading || !isAuthenticated) {
+  if (isLoading || !isStaff) {
     return (
       <Layout>
         <PageHeader 
