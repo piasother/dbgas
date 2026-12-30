@@ -153,7 +153,7 @@ export function Login() {
     <Layout>
       <PageHeader
         title={tab === "login" ? "Log In" : "Create an Account"}
-        description="Sign in to place orders, pay with PayNow and track your deliveries"
+        description="Sign in to place orders, pay with Paynow and track your deliveries"
       />
       <div className="container mx-auto px-4 pb-16">
         <div className="max-w-md mx-auto">

@@ -58,7 +58,7 @@ export function Checkout() {
     },
     onSuccess: (data) => {
       if (data.pollUrl) {
-        // Redirect to PayNow payment page
+        // Redirect to Paynow payment page
         window.location.href = data.redirectUrl;
       } else {
         toast({
@@ -81,7 +81,7 @@ export function Checkout() {
     if (!phoneNumber.trim()) {
       toast({
         title: "Phone Number Required",
-        description: "Please enter your mobile number for PayNow payment",
+        description: "Please enter your mobile number for Paynow payment",
         variant: "destructive",
       });
       return;
@@ -191,7 +191,7 @@ export function Checkout() {
                   Payment Details
                 </CardTitle>
                 <CardDescription>
-                  Pay securely using PayNow mobile payments
+                  Pay securely using Paynow mobile payments
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -208,9 +208,9 @@ export function Checkout() {
                       onClick={() => setPaymentMethod("paynow")}
                     >
                       <div className="flex items-center gap-3">
-                        <Smartphone className="h-5 w-5 text-blue-600" />
+                        <img src="/images/paynow-badge.png" alt="" className="h-12 w-12 shrink-0" />
                         <div>
-                          <h4 className="font-medium">PayNow Mobile Payment</h4>
+                          <h4 className="font-medium">Paynow</h4>
                           <p className="text-sm text-gray-600">
                             Pay using EcoCash, OneMoney, or Visa/Mastercard
                           </p>
@@ -245,7 +245,7 @@ export function Checkout() {
                       required
                     />
                     <p className="text-sm text-gray-600 mt-1">
-                      Enter your mobile number for PayNow payment
+                      Enter your mobile number for Paynow payment
                     </p>
                   </div>
                 </div>
@@ -265,14 +265,14 @@ export function Checkout() {
                   ) : (
                     <>
                       <Smartphone className="mr-2 h-4 w-4" />
-                      Pay ${total.toFixed(2)} with PayNow
+                      Pay ${total.toFixed(2)} with Paynow
                     </>
                   )}
                 </Button>
 
                 <div className="text-center">
                   <p className="text-sm text-gray-600">
-                    Secure payment powered by PayNow
+                    Secure payment powered by Paynow
                   </p>
                 </div>
               </CardContent>

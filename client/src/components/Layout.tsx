@@ -258,6 +258,10 @@ export function Layout({ children }: LayoutProps) {
                 <li><a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="footer-link"><i className="fab fa-whatsapp mr-2"></i>WhatsApp us</a></li>
                 <li><a href={`mailto:${EMAIL}`} className="footer-link"><i className="fas fa-envelope mr-2"></i>{EMAIL}</a></li>
               </ul>
+              <p className="text-xs text-gray-500 mt-6 mb-2">Online payment partner</p>
+              <span className="bg-white rounded-md px-3 py-2 inline-flex">
+                <img src="/images/paynow-logo.png" alt="Paynow" width={440} height={90} className="h-5 w-auto" />
+              </span>
             </div>
           </div>
 
