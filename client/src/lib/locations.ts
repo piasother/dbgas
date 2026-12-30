@@ -18,7 +18,7 @@ export const LOCATIONS: Location[] = [
     sub: 'Wholesale & Retail LPG Sales',
     lines: ['Stand 15002', 'Donnington West', 'Bulawayo'],
     mapQuery: 'Stand 15002 Donnington West Bulawayo Zimbabwe',
-    hours: 'Open daily 8AM–5PM',
+    hours: 'Mon–Fri 8AM–5PM · Sun 8AM–1PM · Closed Saturday',
   },
   {
     icon: 'fas fa-store',

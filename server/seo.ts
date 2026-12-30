@@ -25,7 +25,7 @@ const BUSINESS = {
 };
 
 const LOCATIONS = [
-  { name: "DB Gas Head Office (Wholesale & Retail LPG Sales)", street: "Stand 15002, Donnington West", hours: "Open daily 8am–5pm", closes: "17:00", sunday: true },
+  { name: "DB Gas Head Office (Wholesale & Retail LPG Sales)", street: "Stand 15002, Donnington West", hours: "Mon–Fri 8am–5pm, Sun 8am–1pm, closed Saturday", closes: "17:00", sunday: true },
   { name: "DB Gas Retail LPG Sales, Glengarry", street: "16a Glengarry, Harare Road", hours: "Mon–Fri 8am–7pm, Sun 8am–1pm, closed Saturday", closes: "19:00", sunday: true },
   { name: "DB Gas Accessories, Reticulation & Delivery Bookings (Drew Bulle (Pvt) Ltd)", street: "Unit H23, ZITF, Hillside Road", hours: "Mon–Fri 8am–5pm, closed Saturday and Sunday", closes: "17:00", sunday: false },
 ];
@@ -170,7 +170,8 @@ function localBusinessSchema() {
       ],
     })),
     openingHoursSpecification: [
-      { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], opens: "08:00", closes: "17:00" },
+      { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "08:00", closes: "17:00" },
+      { "@type": "OpeningHoursSpecification", dayOfWeek: "Sunday", opens: "08:00", closes: "13:00" },
     ],
     makesOffer: ["LPG cylinder refills", "Wholesale LPG supply", "LPG gas installations", "LPG accessories"].map((n) => ({
       "@type": "Offer",
