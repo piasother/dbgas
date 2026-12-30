@@ -120,7 +120,7 @@ export function BookInstallation({
                 {busy ? "Sending..." : "Send booking request"}
               </button>
               <p className="text-xs text-gray-500 text-center">
-                Prefer to chat? WhatsApp <a className="underline" href="https://wa.me/263713314920" target="_blank" rel="noopener noreferrer">0713 314 920</a>
+                Prefer to chat? WhatsApp <a className="underline" href="https://wa.me/263789098155" target="_blank" rel="noopener noreferrer">+263 78 909 8155</a>
               </p>
             </form>
           )}

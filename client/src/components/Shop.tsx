@@ -59,7 +59,7 @@ export function Shop() {
             <p className="text-gray-600 text-sm mt-1">
               LPG prices change daily, so we confirm today's price and delivery when you order.{' '}
               <a href={whatsappOrderUrl()} target="_blank" rel="noopener noreferrer" className="underline font-semibold">WhatsApp us</a>
-              {' '}or call <a href={`tel:${ORDER_PHONE_TEL}`} className="underline font-semibold">071 331 4920</a>.
+              {' '}or call <a href={`tel:${ORDER_PHONE_TEL}`} className="underline font-semibold">+263 78 909 8155</a>.
             </p>
           </div>
         )}

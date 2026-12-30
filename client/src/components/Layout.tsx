@@ -269,7 +269,7 @@ export function Layout({ children }: LayoutProps) {
 
       {/* WhatsApp Float Button */}
       <a 
-        href="https://wa.me/263713314920" 
+        href="https://wa.me/263789098155" 
         target="_blank" 
         rel="noopener noreferrer"
         className="whatsapp-float"

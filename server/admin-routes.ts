@@ -224,7 +224,7 @@ export async function registerAdminRoutes(app: Express) {
       res.status(201).json({ id: row.id });
     } catch (err) {
       console.error("Booking failed:", err);
-      res.status(500).json({ error: "Could not send your booking. Please WhatsApp us on 0713 314 920." });
+      res.status(500).json({ error: "Could not send your booking. Please WhatsApp us on +263 78 909 8155." });
     }
   });
 

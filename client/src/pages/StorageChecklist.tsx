@@ -141,14 +141,14 @@ export function StorageChecklist() {
                 <i className="fas fa-phone text-red-600 mr-3"></i>
                 <div>
                   <p className="font-semibold text-red-800">Emergency Line</p>
-                  <p className="text-red-700">0713314920</p>
+                  <p className="text-red-700">+263 78 909 8155</p>
                 </div>
               </div>
               <div className="flex items-center">
                 <i className="fab fa-whatsapp text-red-600 mr-3"></i>
                 <div>
                   <p className="font-semibold text-red-800">WhatsApp Support</p>
-                  <p className="text-red-700">0713314920</p>
+                  <p className="text-red-700">+263 78 909 8155</p>
                 </div>
               </div>
             </div>
