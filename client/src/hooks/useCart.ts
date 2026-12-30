@@ -54,6 +54,13 @@ if (typeof window !== 'undefined') {
 
 const getSnapshot = () => items;
 
+/** Refresh saved carts with today's prices, so the total matches what the server charges. */
+export function syncCartPrices(products: Product[]) {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const next = items.filter((i) => byId.has(i.product.id)).map((i) => ({ ...i, product: byId.get(i.product.id)! }));
+  if (JSON.stringify(next) !== JSON.stringify(items)) setItems(next);
+}
+
 export function useCart() {
   const current = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 

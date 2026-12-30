@@ -5,6 +5,8 @@ import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db";
 import { adminSettings, inquiries, orders, products } from "@shared/schema";
+import { PRICE_TIERS } from "@shared/shop";
+import { applyPrices, getShopPrices } from "./shop-settings";
 import { isAdmin, isStaff } from "./auth";
 import { markOrderPaid } from "./orders";
 import { getNotifyAddress, notifyBusiness, sendMailDetailed } from "./mailer";
@@ -25,6 +27,8 @@ const productInput = z.object({
   sku: z.string().trim().max(60).optional().nullable(),
   supplier: z.string().trim().max(120).optional().nullable(),
   inStock: z.coerce.boolean().optional(),
+  weightKg: z.coerce.number().int().min(0).max(1000).optional().nullable(),
+  priceTier: z.enum(PRICE_TIERS).optional().nullable(),
 });
 
 function toProductRow(data: z.infer<typeof productInput>) {
@@ -42,6 +46,8 @@ function toProductRow(data: z.infer<typeof productInput>) {
     sku: data.sku || null,
     supplier: data.supplier || null,
     inStock: data.inStock ?? data.stockQuantity > 0,
+    weightKg: data.weightKg || null,
+    priceTier: data.weightKg ? data.priceTier || null : null,
   };
 }
 
@@ -74,7 +80,9 @@ export async function registerAdminRoutes(app: Express) {
       return res.status(400).json({ error: `${f?.path.join(".") || "Product"}: ${f?.message || "invalid"}` });
     }
     try {
-      const [created] = await db.insert(products).values(toProductRow(parsed.data)).returning();
+      const [row] = await db.insert(products).values(toProductRow(parsed.data)).returning();
+      await applyPrices(db, await getShopPrices());
+      const [created] = await db.select().from(products).where(eq(products.id, row.id));
       res.status(201).json(created);
     } catch (err: any) {
       if (String(err?.message || "").includes("sku")) return res.status(409).json({ error: "That SKU is already used by another product." });
@@ -94,7 +102,7 @@ export async function registerAdminRoutes(app: Express) {
     }
     const d = partial.data;
     const update: Record<string, unknown> = { updatedAt: new Date() };
-    for (const k of ["name", "description", "category", "badge", "stockQuantity", "lowStockThreshold", "reorderLevel", "leadTime", "sku", "supplier", "inStock"] as const) {
+    for (const k of ["name", "description", "category", "badge", "stockQuantity", "lowStockThreshold", "reorderLevel", "leadTime", "sku", "supplier", "inStock", "weightKg", "priceTier"] as const) {
       if (d[k] !== undefined) update[k] = d[k] === "" ? null : d[k];
     }
     if (d.image !== undefined && d.image !== "") update.image = d.image;
@@ -107,7 +115,9 @@ export async function registerAdminRoutes(app: Express) {
     try {
       const [updated] = await db.update(products).set(update).where(eq(products.id, id)).returning();
       if (!updated) return res.status(404).json({ error: "Product not found" });
-      res.json(updated);
+      await applyPrices(db, await getShopPrices());
+      const [fresh] = await db.select().from(products).where(eq(products.id, id));
+      res.json(fresh);
     } catch (err) {
       console.error("Update product failed:", err);
       res.status(500).json({ error: "Failed to update product" });

@@ -10,11 +10,13 @@ import { Paynow } from "paynow";
 import { and, eq, ne, inArray } from "drizzle-orm";
 import { db } from "./db";
 import { orders, products, type Order, type Product } from "@shared/schema";
+import { COLLECT_ADDRESS, deliveryQuote, isCollection, type DeliveryInput } from "@shared/shop";
 import { storage } from "./storage";
+import { getDeliveryZones } from "./shop-settings";
 import { notifyBusiness } from "./mailer";
 
 export type StoredOrderItem = {
-  product: Pick<Product, "id" | "name" | "price" | "image" | "category">;
+  product: Pick<Product, "id" | "name" | "price" | "image" | "category" | "priceTier">;
   quantity: number;
 };
 
@@ -60,24 +62,49 @@ export async function buildOrderItems(raw: unknown): Promise<{ items: StoredOrde
     if (!p.inStock || p.stockQuantity < quantity) {
       throw new OrderInputError(`Sorry, ${p.name} doesn't have enough stock for that quantity`);
     }
-    items.push({ product: { id: p.id, name: p.name, price: p.price, image: p.image, category: p.category }, quantity });
+    items.push({ product: { id: p.id, name: p.name, price: p.price, image: p.image, category: p.category, priceTier: p.priceTier }, quantity });
     totalCents += p.price * quantity;
   }
   return { items, totalCents };
 }
 
-export function newPaymentReference() {
-  return `DBG-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+export function newPaymentReference(prefix = "DBG") {
+  return `${prefix}-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+}
+
+/** Paynow settings with the spaces and quotes that copy-and-paste often adds removed. */
+export function cleanPaynowKeys() {
+  const clean = (v?: string) => (v || "").replace(/[\s"'\u200B-\u200D\uFEFF]/g, "");
+  const rawId = process.env.PAYNOW_INTEGRATION_ID;
+  const rawKey = process.env.PAYNOW_INTEGRATION_KEY;
+  const id = clean(rawId);
+  const key = clean(rawKey);
+  return { id, key, keyWasCleaned: id !== (rawId || "") || key !== (rawKey || "") };
 }
 
 export function getPaynow(resultUrl: string, returnUrl: string) {
-  const id = process.env.PAYNOW_INTEGRATION_ID;
-  const key = process.env.PAYNOW_INTEGRATION_KEY;
+  const { id, key } = cleanPaynowKeys();
   if (!id || !key) {
     throw new Error("PayNow is not configured (PAYNOW_INTEGRATION_ID / PAYNOW_INTEGRATION_KEY).");
   }
   // Paynow(integrationId, integrationKey, resultUrl, returnUrl)
   return new Paynow(id, key, resultUrl, returnUrl);
+}
+
+/** Start a Paynow payment as one line, so the amount is always exact to the cent. */
+export async function startPaynowPayment(o: {
+  base: string; returnPath: string; reference: string; email: string; title: string; cents: number;
+}): Promise<{ ok: true; pollUrl: string; redirectUrl: string } | { ok: false; error: string }> {
+  try {
+    const paynow = getPaynow(`${o.base}/api/paynow/result`, `${o.base}${o.returnPath}`);
+    const payment = paynow.createPayment(o.reference, o.email);
+    payment.add(`${o.title}.`, Number((o.cents / 100).toFixed(2))); // the library drops the last character
+    const r: any = await paynow.send(payment);
+    if (r?.success) return { ok: true, pollUrl: r.pollUrl, redirectUrl: r.redirectUrl };
+    return { ok: false, error: String(r?.error || "No answer from Paynow").replace(/\s+/g, " ") };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || "Could not reach Paynow" };
+  }
 }
 
 /**
@@ -153,9 +180,30 @@ export async function markOrderPaid(orderId: number): Promise<boolean> {
     ["Phone", claimed.customerPhone || claimed.phoneNumber],
     ["Email", claimed.email],
     ["Delivery address", claimed.deliveryAddress],
+    ["Delivery fee", describeFee(claimed)],
     ["Items", describeItems(items)],
   ], claimed.email || undefined);
   return true;
+}
+
+export function describeFee(o: Pick<Order, "deliveryAddress" | "deliveryFee">) {
+  if (isCollection(o.deliveryAddress)) return "None (collection)";
+  return o.deliveryFee === null ? "TO BE CONFIRMED with the customer" : `$${(o.deliveryFee / 100).toFixed(2)} (in the total)`;
+}
+
+/** Check the customer's collect/deliver choice and work out what to charge. */
+export async function resolveDelivery(raw: any, items: StoredOrderItem[]) {
+  const input: DeliveryInput = {
+    method: raw?.method === "deliver" ? "deliver" : "collect",
+    area: String(raw?.area || "").trim().slice(0, 60),
+    street: String(raw?.street || "").trim().slice(0, 300),
+  };
+  if (raw?.method !== "deliver" && raw?.method !== "collect") throw new OrderInputError("Choose collection or delivery");
+  const quote = deliveryQuote(await getDeliveryZones(), input, items.map((i) => i.product.priceTier));
+  if (quote.error) throw new OrderInputError(quote.error);
+  if (input.method === "collect") return { deliveryAddress: COLLECT_ADDRESS, deliveryArea: null, deliveryFee: 0 };
+  if (!input.street) throw new OrderInputError("Please enter your house number and street");
+  return { deliveryAddress: `${input.street}, ${input.area}`, deliveryArea: input.area, deliveryFee: quote.fee };
 }
 
 export function describeItems(items: StoredOrderItem[]) {

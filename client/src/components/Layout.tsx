@@ -82,7 +82,15 @@ export function Layout({ children }: LayoutProps) {
                 <button onClick={() => scrollToSection('about')} className="nav-link">About Us</button>
                 <button onClick={() => scrollToSection('services')} className="nav-link">Services</button>
                 <Link href="/gas-reticulation" className="nav-link">Reticulation</Link>
-                <button onClick={() => scrollToSection('shop')} className="nav-link">Shop Online</button>
+                <div className="relative group">
+                  <button onClick={() => scrollToSection('shop')} className="nav-link whitespace-nowrap">
+                    Order Gas <i className="fas fa-chevron-down text-xs ml-1"></i>
+                  </button>
+                  <div className="absolute left-0 top-full hidden group-hover:block group-focus-within:block bg-white border border-gray-200 rounded-md shadow-lg py-2 w-48">
+                    <button onClick={() => scrollToSection('shop')} className="block w-full text-left px-4 py-2 text-sm hover:bg-blue-50">Order gas now</button>
+                    <Link href="/delivery-areas" className="block px-4 py-2 text-sm hover:bg-blue-50">Delivery areas</Link>
+                  </div>
+                </div>
                 <Link href="/safety-guide" className="nav-link">Safety Guide</Link>
                 <Link href="/installation-guide" className="nav-link">Installation</Link>
                 <Link href="/storage-checklist" className="nav-link">Storage Guide</Link>
@@ -145,7 +153,8 @@ export function Layout({ children }: LayoutProps) {
                 <button onClick={() => scrollToSection('about')} className="mobile-nav-link">About Us</button>
                 <button onClick={() => scrollToSection('services')} className="mobile-nav-link">Services</button>
                 <Link href="/gas-reticulation" className="mobile-nav-link">Gas Reticulation</Link>
-                <button onClick={() => scrollToSection('shop')} className="mobile-nav-link">Shop Online</button>
+                <button onClick={() => scrollToSection('shop')} className="mobile-nav-link">Order Gas</button>
+                <Link href="/delivery-areas" className="mobile-nav-link">Delivery Areas</Link>
                 <Link href="/safety-guide" className="mobile-nav-link">Safety Guide</Link>
                 <Link href="/installation-guide" className="mobile-nav-link">Installation</Link>
                 <Link href="/storage-checklist" className="mobile-nav-link">Storage Guide</Link>
@@ -230,7 +239,8 @@ export function Layout({ children }: LayoutProps) {
             <div>
               <h6 className="footer-heading mb-4">Quick Links</h6>
               <ul className="space-y-2 text-sm">
-                <li><Link href="/inventory" className="footer-link">Shop Online</Link></li>
+                <li><a href="/#shop" className="footer-link">Order Gas</a></li>
+                <li><Link href="/delivery-areas" className="footer-link">Delivery Areas</Link></li>
                 <li><Link href="/gas-reticulation" className="footer-link">Gas Reticulation</Link></li>
                 <li><Link href="/installation-guide" className="footer-link">Installation Guide</Link></li>
                 <li><Link href="/safety-guide" className="footer-link">Safety Guide</Link></li>

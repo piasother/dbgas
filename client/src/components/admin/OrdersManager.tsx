@@ -31,7 +31,7 @@ const payColour: Record<string, string> = {
   refunded: "bg-gray-200 text-gray-700",
 };
 
-function parseItems(order: Order): Array<{ name: string; qty: number; price: number }> {
+export function parseItems(order: Order): Array<{ name: string; qty: number; price: number }> {
   try {
     const raw = JSON.parse(order.items || "[]");
     return raw.map((i: any) => ({
@@ -44,7 +44,7 @@ function parseItems(order: Order): Array<{ name: string; qty: number; price: num
   }
 }
 
-const waLink = (phone?: string | null) => {
+export const waLink = (phone?: string | null) => {
   if (!phone) return null;
   let d = phone.replace(/\D/g, "");
   if (d.startsWith("0")) d = "263" + d.slice(1);
@@ -169,6 +169,7 @@ export function OrdersManager({ orders, isAdmin }: { orders: Order[]; isAdmin: b
                                   </li>
                                 ))}
                               </ul>
+                              {o.deliveryFee != null && o.deliveryFee > 0 && <div className="text-sm">Delivery {money(o.deliveryFee)}</div>}
                               <div className="mt-2 font-semibold">Total {money(o.total)}</div>
                             </div>
                             <div>

@@ -1,3 +1,5 @@
+import { DeliveryBoard } from "@/components/admin/DeliveryBoard";
+import { PricesAndDelivery } from "@/components/admin/PricesAndDelivery";
 import { ProductsManager } from "@/components/admin/ProductsManager";
 import { OrdersManager } from "@/components/admin/OrdersManager";
 import { InquiriesManager } from "@/components/admin/InquiriesManager";
@@ -10,7 +12,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect, useRef } from "react";
-import type { User, AdminSetting, EmailSetting, Order, Product, DeliveryEvent, GalleryImage } from "@shared/schema";
+import type { User, AdminSetting, EmailSetting, Order, Product, GalleryImage } from "@shared/schema";
 
 /** Pull the server's error message out of an apiRequest error ("403: {\"error\":...}"). */
 function serverError(err: any, fallback: string) {
@@ -35,9 +37,6 @@ export function Admin() {
     contactFormRecipient: '',
     orderNotificationEmail: ''
   });
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [deliveryStatus, setDeliveryStatus] = useState('');
-  const [trackingNumber, setTrackingNumber] = useState('');
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [editingImage, setEditingImage] = useState<any>(null);
@@ -93,11 +92,6 @@ export function Admin() {
   const { data: emailSettings } = useQuery<EmailSetting>({
     queryKey: ['/api/admin/email-settings'],
     enabled: isAdmin,
-  });
-
-  const { data: deliveryEvents = [] } = useQuery<DeliveryEvent[]>({
-    queryKey: ['/api/admin/delivery-events', selectedOrder?.id],
-    enabled: isStaff && !!selectedOrder,
   });
 
   const { data: galleryImages = [] } = useQuery<GalleryImage[]>({
@@ -175,27 +169,6 @@ export function Admin() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to update email settings", variant: "destructive" });
-    },
-  });
-
-  // Update delivery status mutation
-  const updateDeliveryMutation = useMutation({
-    mutationFn: async ({ orderId, status, trackingNumber }: { orderId: number; status: string; trackingNumber?: string }) => {
-      await apiRequest("PATCH", `/api/admin/orders/${orderId}/delivery`, { 
-        deliveryStatus: status, 
-        trackingNumber 
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/orders'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/delivery-events'] });
-      toast({ title: "Success", description: "Delivery status updated successfully" });
-      setSelectedOrder(null);
-      setDeliveryStatus('');
-      setTrackingNumber('');
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update delivery status", variant: "destructive" });
     },
   });
 
@@ -278,7 +251,8 @@ export function Admin() {
     { id: 'users', name: 'Users', icon: 'fas fa-users', staff: false },
     { id: 'orders', name: 'Orders', icon: 'fas fa-shopping-cart', staff: true },
     { id: 'inquiries', name: 'Enquiries', icon: 'fas fa-inbox', staff: true },
-    { id: 'delivery', name: 'Delivery Tracking', icon: 'fas fa-truck', staff: true },
+    { id: 'delivery', name: 'Pending Delivery', icon: 'fas fa-truck', staff: true },
+    { id: 'pricing', name: 'Prices & Delivery', icon: 'fas fa-tags', staff: false },
     { id: 'products', name: 'Products', icon: 'fas fa-box', staff: false },
     { id: 'stock', name: 'Stock Management', icon: 'fas fa-warehouse', staff: true },
     { id: 'gallery', name: 'Gallery Manager', icon: 'fas fa-images', staff: false },
@@ -419,7 +393,7 @@ export function Admin() {
           {/* Tab Navigation */}
           <div className="bg-white rounded-lg shadow-md mb-6">
             <div className="border-b border-gray-200">
-              <nav className="flex space-x-8 px-6">
+              <nav className="flex flex-wrap gap-x-6 px-6">
                 {tabs.map((tab) => (
                   <button
                     key={tab.id}
@@ -659,109 +633,9 @@ export function Admin() {
 
               {activeTab === 'inquiries' && <InquiriesManager />}
 
-              {activeTab === 'delivery' && (
-                <div>
-                  <h2 className="text-2xl font-bold mb-6">Delivery Tracking</h2>
-                  
-                  <div className="grid md:grid-cols-2 gap-6">
-                    {/* Orders requiring delivery updates */}
-                    <div className="bg-white rounded-lg shadow-md p-6">
-                      <h3 className="text-lg font-semibold mb-4">Orders Pending Delivery</h3>
-                      <div className="space-y-3">
-                        {orders.filter(order => order.status === 'confirmed' && order.deliveryStatus !== 'delivered').map((order) => (
-                          <div key={order.id} className="border rounded-lg p-4 hover:bg-gray-50 cursor-pointer"
-                               onClick={() => setSelectedOrder(order)}>
-                            <div className="flex justify-between items-start">
-                              <div>
-                                <p className="font-medium">Order #{order.id}</p>
-                                <p className="text-sm text-gray-600">{order.customerName}</p>
-                                <p className="text-sm text-gray-500">{order.deliveryAddress}</p>
-                              </div>
-                              <div className="text-right">
-                                <span className={`px-2 py-1 text-xs rounded-full ${
-                                  order.deliveryStatus === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                                  order.deliveryStatus === 'picked_up' ? 'bg-blue-100 text-blue-800' :
-                                  order.deliveryStatus === 'in_transit' ? 'bg-purple-100 text-purple-800' :
-                                  'bg-green-100 text-green-800'
-                                }`}>
-                                  {order.deliveryStatus}
-                                </span>
-                                <p className="text-xs text-gray-500 mt-1">
-                                  ${(order.total / 100).toFixed(2)}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+              {activeTab === 'delivery' && <DeliveryBoard orders={orders} />}
 
-                    {/* Delivery status update form */}
-                    {selectedOrder && (
-                      <div className="bg-white rounded-lg shadow-md p-6">
-                        <h3 className="text-lg font-semibold mb-4">Update Delivery Status</h3>
-                        <div className="space-y-4">
-                          <div>
-                            <p className="font-medium">Order #{selectedOrder.id}</p>
-                            <p className="text-sm text-gray-600">{selectedOrder.customerName}</p>
-                          </div>
-                          
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                              Delivery Status
-                            </label>
-                            <select
-                              value={deliveryStatus}
-                              onChange={(e) => setDeliveryStatus(e.target.value)}
-                              className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                            >
-                              <option value="">Select Status</option>
-                              <option value="picked_up">Picked Up</option>
-                              <option value="in_transit">In Transit</option>
-                              <option value="out_for_delivery">Out for Delivery</option>
-                              <option value="delivered">Delivered</option>
-                              <option value="failed">Delivery Failed</option>
-                            </select>
-                          </div>
-                          
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                              Tracking Number (Optional)
-                            </label>
-                            <input
-                              type="text"
-                              value={trackingNumber}
-                              onChange={(e) => setTrackingNumber(e.target.value)}
-                              className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                              placeholder="Enter tracking number"
-                            />
-                          </div>
-                          
-                          <div className="flex space-x-2">
-                            <button
-                              onClick={() => updateDeliveryMutation.mutate({
-                                orderId: selectedOrder.id,
-                                status: deliveryStatus,
-                                trackingNumber: trackingNumber || undefined
-                              })}
-                              disabled={!deliveryStatus || updateDeliveryMutation.isPending}
-                              className="bg-primary text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50"
-                            >
-                              {updateDeliveryMutation.isPending ? 'Updating...' : 'Update Status'}
-                            </button>
-                            <button
-                              onClick={() => setSelectedOrder(null)}
-                              className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
+              {activeTab === 'pricing' && <PricesAndDelivery products={products} />}
 
               {activeTab === 'stock' && (
                 <div>

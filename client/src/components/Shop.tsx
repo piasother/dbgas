@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'wouter';
 import type { Product } from '@shared/schema';
 import { ProductCard } from './ProductCard';
-import { availableFirst, formatUsd, pricesPerKg } from '@/lib/pricing';
+import { availableFirst, formatUsd, isAvailable, isRefill, isSwap } from '@/lib/pricing';
 import { useShopStatus, whatsappOrderUrl, ORDER_PHONE_TEL } from '@/hooks/useShopStatus';
 
 export function Shop() {
-  const { ordersOpen } = useShopStatus();
+  const { ordersOpen, prices } = useShopStatus();
   const { data: products, isLoading, error } = useQuery<Product[]>({
     queryKey: ['/api/products'],
   });
@@ -46,8 +47,15 @@ export function Shop() {
     );
   }
 
-  const lpgProducts = availableFirst(products?.filter(p => p.category === 'lpg') || []);
-  const { retail, wholesale } = pricesPerKg(products);
+  const lpg = products?.filter((p) => p.category === 'lpg') || [];
+  const groups = [
+    { title: 'Refill your cylinder', text: 'You need your own cylinder. The price is for the gas only.', items: lpg.filter(isRefill) },
+    { title: 'Swap an empty for a full one', text: 'Hand in your empty and get a full cylinder. Delivery in Bulawayo is included.', items: lpg.filter((p) => isSwap(p) && !isRefill(p)) },
+    { title: 'Buy a cylinder', text: 'New cylinders to keep.', items: lpg.filter((p) => !isRefill(p) && !isSwap(p)) },
+  ]
+    .filter((g) => g.items.length)
+    .map((g) => ({ ...g, items: availableFirst(g.items), available: g.items.some(isAvailable) }))
+    .sort((a, b) => Number(b.available) - Number(a.available));
 
   return (
     <section id="shop" className="py-20">
@@ -64,31 +72,36 @@ export function Shop() {
             </p>
           </div>
         )}
-        <div className="grid sm:grid-cols-2 gap-4 mb-12">
-          <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-orange-700">Retail LPG</p>
-              <p className="text-gray-600 text-sm mt-1">Cylinder refills for homes and small businesses</p>
+        <div className="grid md:grid-cols-3 gap-4 mb-6">
+          {[
+            { label: 'Retail', text: 'Refills under 48kg', cents: prices?.retail },
+            { label: 'Wholesale', text: 'From 48kg, collected at Donnington', cents: prices?.wholesale },
+            { label: 'Corporate', text: '48kg swaps, delivery included', cents: prices?.corporate },
+          ].map((t) => (
+            <div key={t.label} className="rounded-2xl border border-blue-200 bg-blue-50 p-5 flex items-center justify-between gap-4">
+              <div>
+                <p className="font-semibold text-blue-900">{t.label}</p>
+                <p className="text-gray-600 text-sm mt-1">{t.text}</p>
+              </div>
+              <p className="text-2xl font-bold text-blue-900 whitespace-nowrap">
+                {ordersOpen && t.cents ? <>{formatUsd(t.cents)}<span className="text-base font-semibold text-gray-600">/kg</span></> : <span className="text-base">Call for price</span>}
+              </p>
             </div>
-            <p className="text-2xl font-bold text-orange-600 whitespace-nowrap">{ordersOpen && retail ? <>{formatUsd(retail)}<span className="text-base font-semibold text-gray-500">/kg</span></> : <span className="text-base">Call for today's price</span>}</p>
-          </div>
-          <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-blue-800">Wholesale LPG</p>
-              <p className="text-gray-600 text-sm mt-1">Bulk supply for commercial customers. <a href="#contact" className="underline">Contact us</a></p>
-            </div>
-            <p className="text-2xl font-bold text-blue-900 whitespace-nowrap">{ordersOpen && wholesale ? <>{formatUsd(wholesale)}<span className="text-base font-semibold text-gray-500">/kg</span></> : <span className="text-base">Call for today's price</span>}</p>
-          </div>
+          ))}
         </div>
+        <p className="mb-12 text-center"><Link href="/delivery-areas" className="underline font-semibold text-primary">See the suburbs we deliver to</Link></p>
 
-        <div className="mb-12">
-          <h4 className="text-2xl font-semibold text-primary mb-8">LPG Products</h4>
-          <div className="grid lg:grid-cols-4 md:grid-cols-2 gap-8">
-            {lpgProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
+        {groups.map((g) => (
+          <div key={g.title} className="mb-12">
+            <h4 className="text-2xl font-semibold text-primary">{g.title}</h4>
+            <p className="text-gray-600 mt-1 mb-6">{g.text}</p>
+            <div className="grid lg:grid-cols-4 md:grid-cols-2 gap-8">
+              {g.items.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
           </div>
-        </div>
+        ))}
       </div>
     </section>
   );
