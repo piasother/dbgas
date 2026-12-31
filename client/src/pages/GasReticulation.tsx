@@ -22,6 +22,16 @@ const projects = [
   { tag: "Residential", name: "Household Installations", text: "Gas stove, geyser and heater installations for homes across Bulawayo." },
 ];
 
+// Site photos — add new ones here (files go in client/public/images).
+const photos = [
+  { src: "/images/reticulation-site-survey-team.jpg", alt: "DB Gas team inspecting overhead pipework on site", caption: "Site survey of existing pipework" },
+  { src: "/images/reticulation-pressure-gauge-valves.jpg", alt: "Pressure gauge, pressure switch and isolation valves on a brick wall", caption: "Pressure gauge and isolation valves" },
+  { src: "/images/reticulation-pipework-inspection.jpg", alt: "Technicians in overalls walking a pipe route in a service basement", caption: "Walking the pipe route" },
+  { src: "/images/reticulation-solenoid-valve.jpg", alt: "Close-up of the rating label on a solenoid valve", caption: "Checking valve ratings" },
+  { src: "/images/reticulation-control-panel.jpg", alt: "Inside of an electrical control panel", caption: "Checking the control panel" },
+  { src: "/images/hero-db-gas-tank.jpg", alt: "DB Gas bulk LPG storage tank in Bulawayo", caption: "Our bulk LPG storage tank" },
+];
+
 const included = [
   "Site visit, load calculation and pipe routing to every appliance",
   "Bulk LPG tanks, cylinder manifolds and changeover valves",
@@ -100,6 +110,31 @@ export function GasReticulation() {
                   <h3 className="text-lg font-semibold text-primary mb-2">{p.name}</h3>
                   <p className="text-sm text-gray-700">{p.text}</p>
                 </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-md p-8 mb-12">
+            <h2 className="text-2xl font-bold mb-2 flex items-center">
+              <i className="fas fa-camera text-primary mr-3"></i>
+              Our Team On Site
+            </h2>
+            <p className="text-gray-700 mb-6">
+              Before we quote, we trace the existing pipework and check the valves, gauges and controls.
+            </p>
+            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-6">
+              {photos.map((p) => (
+                <figure key={p.src} className="border rounded-lg overflow-hidden">
+                  <img
+                    src={p.src}
+                    alt={p.alt}
+                    width={1200}
+                    height={900}
+                    loading="lazy"
+                    className="w-full aspect-[4/3] object-cover"
+                  />
+                  <figcaption className="text-sm text-gray-700 p-3">{p.caption}</figcaption>
+                </figure>
               ))}
             </div>
           </div>
